@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iVoice</title><link rel="manifest" href="manifest.json"><link rel="icon" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#1b1646">
+<style>
+:root{--ink:#1c1840;--mut:#6a6890;--line:#e3e0f2;--bg:#f4f3fb;--g:linear-gradient(135deg,#27b4e8,#7a5af8 55%,#d946ef)}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 -apple-system,"Segoe UI",Roboto,system-ui,sans-serif;background:radial-gradient(1200px 500px at 50% -100px,#e6e0ff,var(--bg));color:var(--ink);min-height:100vh}
+header{background:linear-gradient(120deg,#0e0b2b,#2a1768 55%,#1b3f86);color:#fff;padding:10px 16px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:5;box-shadow:0 4px 18px #1b164655;border-bottom:2px solid;border-image:var(--g) 1}
+header img{width:34px;height:34px;border-radius:9px;margin-right:6px}
+header b{margin-right:auto;font-size:18px;letter-spacing:.4px}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:8px 14px;background:var(--g);color:#fff;cursor:pointer;box-shadow:0 2px 8px #7a5af833;transition:transform .1s,filter .15s}
+button:hover{filter:brightness(1.08)}button:active{transform:scale(.97)}
+header button{background:#ffffff1f;box-shadow:none;font-weight:500}header button:hover{background:#ffffff38}
+button.s{background:#ebe8fa;color:#3a2f80;box-shadow:none}button.d{background:linear-gradient(135deg,#f43f5e,#be123c)}
+main{max-width:1000px;margin:auto;padding:18px 14px}
+h2,h3,h4{color:#2a1768;margin:6px 0 12px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mut);letter-spacing:.2px}
+input,select,textarea{font:inherit;padding:9px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:0;border-color:#7a5af8;box-shadow:0 0 0 3px #7a5af82e}
+.w{overflow-x:auto;margin-bottom:14px;border-radius:12px;box-shadow:0 2px 14px #2a176818;background:#fff}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left;font-size:13px}
+th{background:linear-gradient(#f1eeff,#e7e2fb);color:#3a2f80;padding:9px 6px;font-size:12px;letter-spacing:.3px;text-transform:uppercase}
+td input{border:0;padding:6px;min-width:70px;box-shadow:none;background:transparent}td input:focus{background:#f6f3ff;box-shadow:none}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.c{background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 14px #2a176818;border-left:4px solid #7a5af8}
+.m{flex:1;min-width:180px}.m small{color:var(--mut)}.x{color:#be123c;font-weight:600}
+.tot{text-align:right;font-size:15px;line-height:1.9;background:#fff;border-radius:12px;padding:14px 18px;margin:0 0 14px auto;max-width:340px;box-shadow:0 2px 14px #2a176818;border-right:4px solid #d946ef}
+.tot b{font-size:18px;background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bd{font-size:11px;font-weight:700;padding:2px 8px;border-radius:9px;background:#ebe8fa;color:#3a2f80}
+.bd.inv{background:#dff3fd;color:#0369a1}.bd.cn{background:#dcfce7;color:#15803d}.bd.dn{background:#fef3c7;color:#b45309}
+img.lg{max-height:50px;max-width:120px;object-fit:contain}
+.lo{max-width:400px;text-align:center}.lo img{width:96px;border-radius:22px;box-shadow:0 8px 24px #7a5af855}
+</style></head><body><div id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,updateDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ===== PASTE YOUR FIREBASE WEB CONFIG HERE =====
+const cfg={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT",appId:"YOUR_APP_ID"};
+// ===============================================
+const app=initializeApp(cfg),auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+
+const ST="01 Jammu & Kashmir,02 Himachal Pradesh,03 Punjab,04 Chandigarh,05 Uttarakhand,06 Haryana,07 Delhi,08 Rajasthan,09 Uttar Pradesh,10 Bihar,11 Sikkim,12 Arunachal Pradesh,13 Nagaland,14 Manipur,15 Mizoram,16 Tripura,17 Meghalaya,18 Assam,19 West Bengal,20 Jharkhand,21 Odisha,22 Chhattisgarh,23 Madhya Pradesh,24 Gujarat,26 Dadra & Nagar Haveli and Daman & Diu,27 Maharashtra,29 Karnataka,30 Goa,31 Lakshadweep,32 Kerala,33 Tamil Nadu,34 Puducherry,35 Andaman & Nicobar,36 Telangana,37 Andhra Pradesh,38 Ladakh,97 Other Territory".split(",");
+const TL={inv:'Tax Invoice',cn:'Credit Note',dn:'Debit Note'},PRE={inv:'INV',cn:'CN',dn:'DN'};
+const $=s=>document.querySelector(s),e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N=n=>(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const dt=d=>d.split('-').reverse().join('/'),posN=p=>ST.find(s=>s.slice(0,2)==p)||p;
+const fyOf=d=>{const[y,m]=d.split('-').map(Number),s=m>=4?y:y-1;return s+'-'+String(s+1).slice(2)};
+const set=(i,v)=>{const x=document.getElementById(i);if(x)x.textContent=v};
+const D=(...p)=>doc(db,'users',S.u.uid,...p);
+function calc(items,pos){const intra=pos=='19';let tx=0,gst=0;const rows=items.map(i=>{const t=r2((+i.q||0)*(+i.r||0)),g=r2(t*(+i.g||0)/100),h=r2(g/2);tx+=t;gst+=g;return intra?{t,c:h,s:r2(g-h),i:0,g}:{t,c:0,s:0,i:g,g}});return{rows,tx:r2(tx),gst:r2(gst),tot:r2(tx+gst),intra}}
+
+let S={u:null,co:[],ds:[],v:'list',F:null,C:null,fl:'all'};
+const setP=(o,p,v)=>{const k=p.split('.');let x=o;while(k.length>1)x=x[k.shift()];x[k[0]]=v};
+document.addEventListener('input',ev=>{const t=ev.target,p=t.dataset.p;if(!p)return;const[o,k]=p.split(':');setP(S[o],k,t.value);if(o=='F')upd()});
+document.addEventListener('change',ev=>{const t=ev.target,p=t.dataset.p;if(!p||!t.dataset.r)return;
+ if(p=='F:companyId'){S.F.ref='';S.F.refNo=''}
+ if(p=='F:ref'){const d=S.ds.find(x=>x.id==S.F.ref);if(d)Object.assign(S.F,{refNo:d.no,b2b:d.b2b,buyer:{...d.buyer},pos:d.pos,items:d.items.map(i=>({...i}))})}
+ render()});
+
+const A=window.A={};
+A.go=v=>{S.v=v;render()};
+A.login=async m=>{try{await(m?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,$('#em').value,$('#pw').value)}catch(x){alert(x.message)}};
+A.out=()=>signOut(auth);
+A.fl=v=>{S.fl=v;render()};
+A.new=t=>{if(!S.co.length){alert('Add a company first');return A.newCo()}
+ S.F={type:t,companyId:S.co[0].id,date:new Date().toISOString().slice(0,10),b2b:true,buyer:{gstin:'',trade:'',legal:'',addr:'',name:''},pos:'19',ref:'',refNo:'',items:[{n:'',d:'',c:'',u:'',q:'',r:'',g:''}]};A.go('form')};
+A.mode=b=>{S.F.b2b=!!b;render()};
+A.add=()=>{S.F.items.push({n:'',d:'',c:'',u:'',q:'',r:'',g:''});render()};
+A.del=i=>{S.F.items.splice(i,1);if(!S.F.items.length)A.add();else render()};
+A.save=async()=>{const F=S.F,co=S.co.find(x=>x.id==F.companyId),b=F.buyer,nm=F.b2b?(b.trade||b.legal):b.name;
+ if(!co)return alert('Select a company');
+ if(F.b2b&&!b.gstin)return alert('Enter buyer GSTIN');
+ if(!nm)return alert('Enter buyer name');
+ if(F.type!='inv'&&!F.ref)return alert('Select the invoice this note is against');
+ const items=F.items.filter(i=>i.n&&+i.q);if(!items.length)return alert('Add at least one item with quantity');
+ const c=calc(items,F.pos),fy=fyOf(F.date),k=`${co.id}_${F.type}_${fy}`;let no;
+ try{await runTransaction(db,async t=>{const cr=D('counters',k),s=await t.get(cr),n=(s.exists()?s.data().n:0)+1;
+  no=`${PRE[F.type]}/${String(n).padStart(4,'0')}/${fy}`;t.set(cr,{n});
+  t.set(D('docs',co.id+'_'+no.replace(/\//g,'-')),{type:F.type,no,fy,companyId:co.id,companyName:co.name,date:F.date,b2b:F.b2b,buyer:b,name:nm,pos:F.pos,items,ref:F.ref,refNo:F.refNo||'',tx:c.tx,gst:c.gst,tot:c.tot,status:'active',ts:Date.now()})});
+  alert('Created '+no);A.go('list')}catch(x){alert('Could not confirm (internet needed to allot the number): '+x.message)}};
+A.cancel=async id=>{const d=S.ds.find(x=>x.id==id),r=prompt('Reason for cancelling '+d.no+'? (the number stays used)');if(!r||!r.trim())return;
+ await updateDoc(D('docs',id),{status:'cancelled',cancelReason:r.trim(),cancelAt:Date.now()})};
+A.newCo=()=>{S.C={id:crypto.randomUUID().slice(0,8),name:'',address:'',gstin:'',logo:''};A.go('co')};
+A.editCo=id=>{S.C={...S.co.find(x=>x.id==id)};A.go('co')};
+A.saveCo=async()=>{const C=S.C;if(!C.name)return alert('Enter company name');await setDoc(D('companies',C.id),{name:C.name,address:C.address,gstin:C.gstin,logo:C.logo||''});A.go('cos')};
+A.logo=f=>{if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,240/im.width),cv=document.createElement('canvas');cv.width=im.width*s;cv.height=im.height*s;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);S.C.logo=cv.toDataURL('image/png');render()};im.src=r.result};r.readAsDataURL(f)};
+
+A.pdf=id=>{const d=S.ds.find(x=>x.id==id),co=S.co.find(x=>x.id==d.companyId)||{name:d.companyName},c=calc(d.items,d.pos),P=new jspdf.jsPDF(),W=210,b=d.buyer;
+ if(co.logo){const p=P.getImageProperties(co.logo),s=Math.min(24/p.width,24/p.height);P.addImage(co.logo,'PNG',14,10,p.width*s,p.height*s)}
+ P.setFont('helvetica','bold').setFontSize(15).text(co.name,42,16);
+ P.setFont('helvetica','normal').setFontSize(9).text(P.splitTextToSize(co.address||'',W-56),42,22);P.text('GSTIN: '+(co.gstin||'-'),42,35);P.line(14,39,196,39);
+ P.setFont('helvetica','bold').setFontSize(13).text(TL[d.type].toUpperCase(),W/2,47,{align:'center'});
+ P.setFont('helvetica','normal').setFontSize(9).text(`No: ${d.no}\nDate: ${dt(d.date)}`+(d.refNo?`\nAgainst Invoice: ${d.refNo}`:''),14,55);
+ const bl=d.b2b?[`Buyer: ${b.trade||''}`,`Legal name: ${b.legal||''}`,`GSTIN: ${b.gstin}`]:[`Buyer: ${b.name}`];
+ P.text([...bl,...P.splitTextToSize('Address: '+(b.addr||''),90),'Place of supply: '+posN(d.pos)],110,55);
+ const hs={fillColor:[26,86,219]};
+ P.autoTable({startY:90,head:[['#','Item','Category','Unit','Qty','Rate','Taxable']],body:d.items.map((i,k)=>[k+1,i.n+(i.d?'\n'+i.d:''),i.c||'',i.u||'',i.q,N(i.r),N(c.rows[k].t)]),styles:{fontSize:8},headStyles:hs});
+ P.autoTable({startY:P.lastAutoTable.finalY+6,head:[['Item','Taxable','GST %','CGST','SGST','IGST','Total']],body:d.items.map((i,k)=>{const r=c.rows[k];return[i.n,N(r.t),i.g||0,N(r.c),N(r.s),N(r.i),N(r.t+r.g)]}),styles:{fontSize:8},headStyles:hs,columnStyles:{1:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'}}});
+ let y=P.lastAutoTable.finalY+8;if(y>260){P.addPage();y=20}
+ P.setFontSize(10).text(`Total Taxable Value: Rs. ${N(c.tx)}\nTotal GST: Rs. ${N(c.gst)}`,196,y,{align:'right'});
+ P.setFont('helvetica','bold').setFontSize(12).text(`Total ${d.type=='inv'?'Invoice':TL[d.type]} Value: Rs. ${N(c.tot)}`,196,y+14,{align:'right'});
+ P.setFont('helvetica','normal').setFontSize(9).text('For '+co.name,196,y+30,{align:'right'});
+ if(d.status=='cancelled'){P.setTextColor(210,0,0).setFontSize(60).text('CANCELLED',W/2,150,{angle:35,align:'center'});P.setFontSize(9).text('Cancelled: '+d.cancelReason,14,285)}
+ P.save(d.no.replace(/\//g,'-')+'.pdf')};
+
+function upd(){const F=S.F,c=calc(F.items,F.pos);c.rows.forEach((r,i)=>{set('t'+i,N(r.t));set('x'+i,N(r.t));set('c'+i,N(r.c));set('s'+i,N(r.s));set('i'+i,N(r.i));set('y'+i,N(r.t+r.g));set('n'+i,F.items[i].n||'-')});set('Tt',N(c.tx));set('Tg',N(c.gst));set('Tv',N(c.tot))}
+
+const loginH=()=>`<main class=lo><div class="c" style="flex-direction:column;border:0"><img src="icon-512.png"><h2>iVoice</h2><div class=g style="width:100%"><label>Email<input id=em type=email></label><label>Password<input id=pw type=password></label></div><div><button onclick="A.login(0)">Sign in</button> <button class=s onclick="A.login(1)">Create account</button></div></div></main>`;
+const navH=()=>`<header><img src="icon-192.png" alt=""><b>iVoice</b><button onclick="A.go('list')">Documents</button><button onclick="A.new('inv')">+ Invoice</button><button onclick="A.new('cn')">+ Credit Note</button><button onclick="A.new('dn')">+ Debit Note</button><button onclick="A.go('cos')">Companies</button><button onclick="A.out()">Sign out</button></header>`;
+function listH(){const l=S.ds.filter(d=>S.fl=='all'||d.type==S.fl);
+ return `<div class=g><label>Show<select onchange="A.fl(this.value)">${[['all','All'],['inv','Invoices'],['cn','Credit Notes'],['dn','Debit Notes']].map(([v,t])=>`<option value=${v} ${S.fl==v?'selected':''}>${t}</option>`).join('')}</select></label></div>`+
+ (l.map(d=>`<div class=c><div class=m><b>${d.no}</b> <span class="bd ${d.type}">${TL[d.type]}</span><br><small>${dt(d.date)} · ${e(d.companyName)} · ${e(d.name)}${d.refNo?' · vs '+d.refNo:''}</small>${d.status=='cancelled'?`<br><span class=x>Cancelled: ${e(d.cancelReason)}</span>`:''}</div><b>₹${N(d.tot)}</b><button class=s onclick="A.pdf('${d.id}')">PDF</button>${d.status=='active'?`<button class=d onclick="A.cancel('${d.id}')">Cancel</button>`:''}</div>`).join('')||'<p>No documents yet.</p>')}
+function cosH(){return `<button onclick="A.newCo()">+ Add company</button><br><br>`+S.co.map(x=>`<div class=c>${x.logo?`<img class=lg src="${x.logo}">`:''}<div class=m><b>${e(x.name)}</b><br><small>${e(x.gstin)}</small></div><button class=s onclick="A.editCo('${x.id}')">Edit</button></div>`).join('')}
+function coH(){const C=S.C,P=k=>`data-p="C:${k}"`;return `<h3>Company</h3><div class=g><label>Company name<input ${P('name')} value="${e(C.name)}"></label><label>GSTIN<input ${P('gstin')} value="${e(C.gstin)}"></label><label>Address<textarea rows=3 ${P('address')}>${e(C.address)}</textarea></label><label>Logo (png/jpg)<input type=file accept="image/*" onchange="A.logo(this.files[0])"></label></div>${C.logo?`<img class=lg src="${C.logo}"><br><br>`:''}<button onclick="A.saveCo()">Save company</button>`}
+function formH(){const F=S.F,P=k=>`data-p="F:${k}"`,b=F.buyer,inv=S.ds.filter(d=>d.type=='inv'&&d.status=='active'&&d.companyId==F.companyId),f=(k,l)=>`<label>${l}<input ${P('buyer.'+k)} value="${e(b[k])}"></label>`;
+ const num=(i,k)=>`<td><input type=number step=any inputmode=decimal ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`,txt=(i,k)=>`<td><input ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`;
+ return `<h3>New ${TL[F.type]}</h3><div class=g>
+<label>Company<select ${P('companyId')} data-r>${S.co.map(x=>`<option value="${x.id}" ${x.id==F.companyId?'selected':''}>${e(x.name)}</option>`).join('')}</select></label>
+<label>Date<input type=date ${P('date')} value="${F.date}"></label>
+${F.type!='inv'?`<label>Against invoice<select ${P('ref')} data-r><option value="">Select…</option>${inv.map(d=>`<option value="${d.id}" ${d.id==F.ref?'selected':''}>${d.no} – ${e(d.name)}</option>`).join('')}</select></label>`:''}
+<label>Place of supply<select ${P('pos')} data-r>${ST.map(s=>`<option value="${s.slice(0,2)}" ${s.slice(0,2)==F.pos?'selected':''}>${s}</option>`).join('')}</select></label></div>
+<p><button class="${F.b2b?'':'s'}" onclick="A.mode(1)">B2B</button> <button class="${F.b2b?'s':''}" onclick="A.mode(0)">B2C</button> <small>${F.pos=='19'?'CGST + SGST':'IGST'}</small></p>
+<div class=g>${F.b2b?f('gstin','Buyer GSTIN')+f('trade','Trade name')+f('legal','Legal name')+f('addr','Address'):f('name','Buyer name')+f('addr','Address')}</div>
+<div class=w><table><tr><th>Item name<th>Description<th>Category<th>Unit<th>Qty<th>Rate<th>Taxable<th></tr>${F.items.map((x,i)=>`<tr>${txt(i,'n')}${txt(i,'d')}${txt(i,'c')}${txt(i,'u')}${num(i,'q')}${num(i,'r')}<td class=r id=t${i}>0.00<td><button class=d onclick="A.del(${i})">×</button></tr>`).join('')}</table></div>
+<button class=s onclick="A.add()">+ Add item</button><h4>GST calculation</h4>
+<div class=w><table><tr><th>Item<th>Taxable<th>GST %<th>CGST<th>SGST<th>IGST<th>Total</tr>${F.items.map((x,i)=>`<tr><td id=n${i}>-<td class=r id=x${i}>0.00${num(i,'g')}<td class=r id=c${i}>0.00<td class=r id=s${i}>0.00<td class=r id=i${i}>0.00<td class=r id=y${i}>0.00</tr>`).join('')}</table></div>
+<div class=tot>Total Taxable Value: ₹<span id=Tt>0.00</span><br>Total GST: ₹<span id=Tg>0.00</span><br><b>Total Value: ₹<span id=Tv>0.00</span></b></div><button onclick="A.save()">Confirm &amp; generate number</button>`}
+
+function render(){const a=$('#app');if(!S.u){a.innerHTML=loginH();return}
+ a.innerHTML=navH()+'<main>'+({list:listH,form:formH,cos:cosH,co:coH})[S.v]()+'</main>';if(S.v=='form')upd()}
+const ref=()=>{if(S.u&&(S.v=='list'||S.v=='cos'))render()};
+let un=[];
+onAuthStateChanged(auth,u=>{S.u=u;un.forEach(f=>f());un=[];
+ if(u){un=[onSnapshot(collection(db,'users',u.uid,'companies'),s=>{S.co=s.docs.map(d=>({...d.data(),id:d.id}));ref()}),
+  onSnapshot(collection(db,'users',u.uid,'docs'),s=>{S.ds=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.ts-a.ts);ref()})];S.v='list'}
+ render()});
+render();
+</script></body></html>
