@@ -41,7 +41,7 @@ import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmai
 import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,updateDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // ===== PASTE YOUR FIREBASE WEB CONFIG HERE =====
-const cfg={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT",appId:"YOUR_APP_ID"};
+const cfg={apiKey:"AIzaSyBl4c7ec8G_rxd9TMOFAiQRy0aA4XWUrpU",authDomain:"ivoice-invoice-generation.firebaseapp.com",projectId:"ivoice-invoice-generation",storageBucket:"ivoice-invoice-generation.firebasestorage.app",messagingSenderId:"742146013348",appId:"1:742146013348:web:df2d303338f3e4b2b60e31"};
 // ===============================================
 const app=initializeApp(cfg),auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
