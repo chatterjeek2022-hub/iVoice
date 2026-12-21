@@ -93,7 +93,7 @@ function warns(F,co){const w=[],g=gst0(F),ep=epos(F),gs=g.slice(0,2),sh=F.ship||
 let S={u:null,co:[],ds:[],v:'list',F:null,C:null,fl:'all'};
 const setP=(o,p,v)=>{const k=p.split('.');let x=o;while(k.length>1)x=x[k.shift()];x[k[0]]=v};
 document.addEventListener('input',ev=>{const t=ev.target,p=t.dataset.p;if(!p)return;const[o,k]=p.split(':');setP(S[o],k,t.value);if(o=='F')upd()});
-document.addEventListener('change',ev=>{const t=ev.target,p=t.dataset.p;if(!p||!t.dataset.r)return;
+document.addEventListener('change',ev=>{const t=ev.target,p=t.dataset.p;if(!p||!('r' in t.dataset))return;
  if(p=='F:companyId'){S.F.ref='';S.F.refNo=''}
  if(p=='F:ref'){const d=S.ds.find(x=>x.id==S.F.ref);if(d)Object.assign(S.F,{refNo:d.no,b2b:d.b2b,buyer:{...d.buyer},pos:d.pos,exp:!!d.exp,cur:d.cur||'USD',fx:d.fx||'',lutOn:d.lutOn===false?'0':'1',lut:d.lut||'',sb:d.sb||'',ship:{...(d.ship||{n:'',g:'',a:'',s:''})},sup:d.sup||'G',dir:d.dir||'B',items:S.F.type=='dn'?[{n:'',d:'',c:'',h:'',u:'',q:'',r:'',g:''}]:d.items.map((i,k)=>({...i,ix:k}))})}
  render()});
