@@ -66,7 +66,7 @@ document.addEventListener('change',ev=>{const t=ev.target,p=t.dataset.p;if(!p||!
 
 const A=window.A={};
 A.go=v=>{S.v=v;render()};
-A.login=async m=>{try{await(m?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,$('#em').value,$('#pw').value)}catch(x){alert(x.message)}};
+A.login=async m=>{try{await(m?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,$('#em').value.trim(),$('#pw').value)}catch(x){alert(x.message)}};
 A.out=()=>signOut(auth);
 A.fl=v=>{S.fl=v;render()};
 A.new=t=>{if(!S.co.length){alert('Add a company first');return A.newCo()}
