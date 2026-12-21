@@ -20,7 +20,7 @@ input,select,textarea{font:inherit;padding:9px;border:1px solid var(--line);bord
 input:focus,select:focus,textarea:focus{outline:0;border-color:#7a5af8;box-shadow:0 0 0 3px #7a5af82e}
 .w{overflow-x:auto;margin-bottom:14px;border-radius:12px;box-shadow:0 2px 14px #2a176818;background:#fff}
 table{border-collapse:collapse;width:100%;min-width:760px}
-th,td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left;font-size:13px}
+th,td{border:1px solid var(--line);padding:3px 6px;text-align:left;font-size:13px}th.r{text-align:right}
 th{background:linear-gradient(#f1eeff,#e7e2fb);color:#3a2f80;padding:9px 6px;font-size:12px;letter-spacing:.3px;text-transform:uppercase}
 td input{border:0;padding:6px;min-width:70px;box-shadow:none;background:transparent}td input:focus{background:#f6f3ff;box-shadow:none}
 .r{text-align:right;font-variant-numeric:tabular-nums}
@@ -32,6 +32,8 @@ td input{border:0;padding:6px;min-width:70px;box-shadow:none;background:transpar
 .bd.inv{background:#dff3fd;color:#0369a1}.bd.cn{background:#dcfce7;color:#15803d}.bd.dn{background:#fef3c7;color:#b45309}
 img.lg{max-height:50px;max-width:120px;object-fit:contain}
 .lo{max-width:400px;text-align:center}.lo img{width:96px;border-radius:22px;box-shadow:0 8px 24px #7a5af855}
+input[type=number]{text-align:right}td.nw{white-space:nowrap}td.nw input{width:calc(100% - 16px);display:inline-block}td select{border:0;min-width:125px;background:transparent}
+.wn{background:#fff;border-left:4px solid #7a5af8;border-radius:10px;padding:8px 12px;margin:0 0 14px;font-size:13px;box-shadow:0 2px 14px #2a176818}.wn ul{margin:4px 0 0;padding-left:18px}.wn li{color:#b45309}.wn .er li{color:#be123c;font-weight:600}
 </style></head><body><div id="app"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -46,7 +48,8 @@ const cfg={apiKey:"AIzaSyBl4c7ec8G_rxd9TMOFAiQRy0aA4XWUrpU",authDomain:"ivoice-i
 const app=initializeApp(cfg),auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 
-const ST="01 Jammu & Kashmir,02 Himachal Pradesh,03 Punjab,04 Chandigarh,05 Uttarakhand,06 Haryana,07 Delhi,08 Rajasthan,09 Uttar Pradesh,10 Bihar,11 Sikkim,12 Arunachal Pradesh,13 Nagaland,14 Manipur,15 Mizoram,16 Tripura,17 Meghalaya,18 Assam,19 West Bengal,20 Jharkhand,21 Odisha,22 Chhattisgarh,23 Madhya Pradesh,24 Gujarat,26 Dadra & Nagar Haveli and Daman & Diu,27 Maharashtra,29 Karnataka,30 Goa,31 Lakshadweep,32 Kerala,33 Tamil Nadu,34 Puducherry,35 Andaman & Nicobar,36 Telangana,37 Andhra Pradesh,38 Ladakh,97 Other Territory".split(",");
+const ST="01 Jammu & Kashmir,02 Himachal Pradesh,03 Punjab,04 Chandigarh,05 Uttarakhand,06 Haryana,07 Delhi,08 Rajasthan,09 Uttar Pradesh,10 Bihar,11 Sikkim,12 Arunachal Pradesh,13 Nagaland,14 Manipur,15 Mizoram,16 Tripura,17 Meghalaya,18 Assam,19 West Bengal,20 Jharkhand,21 Odisha,22 Chhattisgarh,23 Madhya Pradesh,24 Gujarat,26 Dadra & Nagar Haveli and Daman & Diu,27 Maharashtra,29 Karnataka,30 Goa,31 Lakshadweep,32 Kerala,33 Tamil Nadu,34 Puducherry,35 Andaman & Nicobar,36 Telangana,37 Andhra Pradesh,38 Ladakh,96 Foreign Country,97 Other Territory".split(",");
+const UQC="BAG-Bags,BAL-Bale,BDL-Bundles,BKL-Buckles,BOU-Billion of units,BOX-Box,BTL-Bottles,BUN-Bunches,CAN-Cans,CBM-Cubic meters,CCM-Cubic centimeters,CMS-Centimeters,CTN-Cartons,DOZ-Dozens,DRM-Drums,GGK-Great gross,GMS-Grammes,GRS-Gross,GYD-Gross yards,KGS-Kilograms,KLR-Kilolitre,KME-Kilometre,LTR-Litres,MLT-Millilitre,MTR-Meters,MTS-Metric ton,NOS-Numbers,OTH-Others,PAC-Packs,PCS-Pieces,PRS-Pairs,QTL-Quintal,ROL-Rolls,SET-Sets,SQF-Square feet,SQM-Square meters,SQY-Square yards,TBS-Tablets,TGM-Ten gross,THD-Thousands,TON-Tonnes,TUB-Tubes,UGS-US gallons,UNT-Units,YDS-Yards".split(",");
 const TL={inv:'Tax Invoice',cn:'Credit Note',dn:'Debit Note'},PRE={inv:'INV',cn:'CN',dn:'DN'};
 const $=s=>document.querySelector(s),e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const N=n=>(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),r2=n=>Math.round((n+Number.EPSILON)*100)/100;
@@ -54,14 +57,45 @@ const dt=d=>d.split('-').reverse().join('/'),posN=p=>ST.find(s=>s.slice(0,2)==p)
 const fyOf=d=>{const[y,m]=d.split('-').map(Number),s=m>=4?y:y-1;return s+'-'+String(s+1).slice(2)};
 const set=(i,v)=>{const x=document.getElementById(i);if(x)x.textContent=v};
 const D=(...p)=>doc(db,'users',S.u.uid,...p);
-function calc(items,pos){const intra=pos=='19';let tx=0,gst=0;const rows=items.map(i=>{const t=r2((+i.q||0)*(+i.r||0)),g=r2(t*(+i.g||0)/100),h=r2(g/2);tx+=t;gst+=g;return intra?{t,c:h,s:r2(g-h),i:0,g}:{t,c:0,s:0,i:g,g}});return{rows,tx:r2(tx),gst:r2(gst),tot:r2(tx+gst),intra}}
+const ssOf=co=>{const s=((co&&co.gstin)||'').slice(0,2);return /^\d\d$/.test(s)?s:'19'};
+const gst0=F=>(F.buyer.gstin||'').trim().toUpperCase();
+const UT=['04','26','31','35','38'],sl=s=>UT.includes(s)?'UTGST':'SGST',isLut=F=>F.exp&&F.lutOn=='1',zero=F=>isLut(F)||(F.type=='cn'&&F.fin=='1'),CUR="USD,EUR,GBP,AED,SGD,AUD,CAD,JPY,CHF,SAR,CNY".split(",");
+const epos=F=>F.exp?'96':F.b2b&&F.sup=='G'&&F.dir=='T'&&/^\d\d/.test(gst0(F))?gst0(F).slice(0,2):F.pos;
+const CH="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+function gstinBad(g){if(!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g))return 'format';let s=0;for(let i=0;i<14;i++){const v=CH.indexOf(g[i])*(i%2?2:1);s+=Math.floor(v/36)+v%36}return CH[(36-s%36)%36]==g[14]?'':'check digit'}
+function calc(items,pos,ss,z){const intra=pos==ss;let tx=0,gst=0;const rows=items.map(i=>{const t=r2((+i.q||0)*(+i.r||0)),g=z?0:r2(t*(+i.g||0)/100),hf=r2(g/2);tx+=t;gst+=g;return intra?{t,c:hf,s:r2(g-hf),i:0,g}:{t,c:0,s:0,i:g,g}});return{rows,tx:r2(tx),gst:r2(gst),tot:r2(tx+gst),intra}}
+function chk(F){const iv=S.ds.find(d=>d.id==F.ref);if(F.type!='cn'||!iv)return{errs:[],info:''};
+ const prev=S.ds.filter(d=>d.type=='cn'&&d.ref==F.ref&&d.status=='active'),used={},tu=r2(prev.reduce((a,d)=>a+(+d.tx||0),0));
+ prev.forEach(d=>d.items.forEach(i=>{if(i.ix!=null)used[i.ix]=(used[i.ix]||0)+r2((+i.q||0)*(+i.r||0))}));
+ const errs=[],cur={};let tot=0;
+ F.items.forEach(x=>{const v=r2((+x.q||0)*(+x.r||0));tot+=v;if(x.ix!=null)cur[x.ix]=(cur[x.ix]||0)+v});
+ Object.keys(cur).forEach(ix=>{const o=iv.items[ix];if(!o)return;const lim=r2((+o.q||0)*(+o.r||0)-(used[ix]||0));if(cur[ix]>lim+0.005)errs.push('Item '+(+ix+1)+' ('+o.n+'): credit of '+N(cur[ix])+' exceeds the remaining '+N(Math.max(lim,0))+' of that item in the invoice.')});
+ const rem=r2(iv.tx-tu);if(tot>rem+0.005)errs.push('Total credit '+N(tot)+' exceeds the remaining invoice value '+N(Math.max(rem,0))+' (invoice '+N(iv.tx)+', earlier credit notes '+N(tu)+').');
+ return{errs,info:'Invoice taxable value '+N(iv.tx)+' · earlier credit notes '+N(tu)+' · remaining '+N(Math.max(rem,0))}}
+function warns(F,co){const w=[],g=gst0(F),ep=epos(F),gs=g.slice(0,2),sh=F.ship||{},sg=(sh.g||'').trim().toUpperCase();
+ if(F.exp){if(!(F.buyer.country||'').trim())w.push("Enter the buyer's country.");if(!(+F.fx>0))w.push('Enter the exchange rate (INR per 1 '+F.cur+').');if(F.lutOn=='1'&&!(F.lut||'').trim())w.push('Enter the LUT number and date (or choose "With payment of IGST").')}
+ if(F.b2b){if(!g)w.push('Enter the buyer GSTIN.');else{const bad=gstinBad(g);if(bad)w.push('Buyer GSTIN looks invalid ('+bad+').');
+  if(!ST.some(s=>s.slice(0,2)==gs))w.push('Buyer GSTIN has an unknown state code '+gs+'.');
+  else if(F.sup=='S'&&ep!=gs)w.push("Services to a registered person: place of supply is normally the recipient's location ("+posN(gs)+"), not "+posN(ep)+" – unless a special rule applies (immovable property, events, performance-based services, transport, etc.).");
+  else if(F.sup=='G'&&F.dir=='B'&&ep!=gs)w.push("Buyer is registered in "+posN(gs)+" but goods are delivered in "+posN(ep)+". Correct only if you deliver to the buyer himself at that place. If delivery is to another person on the buyer's instruction (bill-to ship-to), choose that option: place of supply then becomes "+posN(gs)+".")}}
+ if(F.sup=='G'&&!F.exp){if(F.dir=='T'&&!(sh.n||'').trim())w.push('Bill-to/ship-to: enter the ship-to party details.');
+  if(sg){const bad=gstinBad(sg);if(bad)w.push('Ship-to GSTIN looks invalid ('+bad+').');else if(F.b2b&&g.length==15){const diff=sg.slice(2,12)!=g.slice(2,12);
+   if(diff&&F.dir=='B')w.push("Ship-to has a different PAN from the buyer (a different legal entity). If it receives the goods on the buyer's instruction this is bill-to/ship-to – choose that option.");
+   if(!diff&&F.dir=='T')w.push('Ship-to has the same PAN as the buyer (same legal entity): usually not bill-to/ship-to; place of supply is then the delivery state.')}}
+  if(sh.s&&F.dir=='B'&&sh.s!=ep)w.push('Ship-to state ('+posN(sh.s)+') differs from the place of supply ('+posN(ep)+'). For delivery to the buyer himself, place of supply is the delivery state.')}
+ F.items.forEach((x,i)=>{if(!x.n)return;const hs=(x.h||'').trim();if(!/^\d{4,8}$/.test(hs))w.push('Item '+(i+1)+': HSN/SAC should be 4–8 digits.');else if(F.sup=='S'&&!/^99/.test(hs))w.push('Item '+(i+1)+': SAC for services starts with 99.');else if(F.sup=='G'&&/^99/.test(hs))w.push('Item '+(i+1)+': code starts with 99 (SAC) but supply is goods.');if(!x.u)w.push('Item '+(i+1)+': select a unit (UQC).')});
+
+ if(F.type!='inv'){const iv=S.ds.find(d=>d.id==F.ref);if(iv){if(F.date<iv.date)w.push('Note date is earlier than the invoice date.');
+  if(F.type=='cn'&&F.fin!='1'){const y=parseInt(iv.fy)+1;if(F.date>y+'-11-30')w.push('Past the s.34(2) limit (30 Nov '+y+', or the annual return date if earlier): a GST credit note can no longer adjust tax. Consider a financial credit note.');
+   if(F.reason=='Post-sale discount')w.push('Post-sale discount: a GST credit note reduces tax only if the s.15(3)(b) conditions are met (check the current text, and the recipient must reverse ITC). Otherwise use a financial credit note.')}}}
+ return w}
 
 let S={u:null,co:[],ds:[],v:'list',F:null,C:null,fl:'all'};
 const setP=(o,p,v)=>{const k=p.split('.');let x=o;while(k.length>1)x=x[k.shift()];x[k[0]]=v};
 document.addEventListener('input',ev=>{const t=ev.target,p=t.dataset.p;if(!p)return;const[o,k]=p.split(':');setP(S[o],k,t.value);if(o=='F')upd()});
 document.addEventListener('change',ev=>{const t=ev.target,p=t.dataset.p;if(!p||!t.dataset.r)return;
  if(p=='F:companyId'){S.F.ref='';S.F.refNo=''}
- if(p=='F:ref'){const d=S.ds.find(x=>x.id==S.F.ref);if(d)Object.assign(S.F,{refNo:d.no,b2b:d.b2b,buyer:{...d.buyer},pos:d.pos,items:d.items.map(i=>({...i}))})}
+ if(p=='F:ref'){const d=S.ds.find(x=>x.id==S.F.ref);if(d)Object.assign(S.F,{refNo:d.no,b2b:d.b2b,buyer:{...d.buyer},pos:d.pos,exp:!!d.exp,cur:d.cur||'USD',fx:d.fx||'',lutOn:d.lutOn===false?'0':'1',lut:d.lut||'',sb:d.sb||'',ship:{...(d.ship||{n:'',g:'',a:'',s:''})},sup:d.sup||'G',dir:d.dir||'B',items:S.F.type=='dn'?[{n:'',d:'',c:'',h:'',u:'',q:'',r:'',g:''}]:d.items.map((i,k)=>({...i,ix:k}))})}
  render()});
 
 const A=window.A={};
@@ -70,9 +104,9 @@ A.login=async m=>{try{await(m?createUserWithEmailAndPassword:signInWithEmailAndP
 A.out=()=>signOut(auth);
 A.fl=v=>{S.fl=v;render()};
 A.new=t=>{if(!S.co.length){alert('Add a company first');return A.newCo()}
- S.F={type:t,companyId:S.co[0].id,date:new Date().toISOString().slice(0,10),b2b:true,buyer:{gstin:'',trade:'',legal:'',addr:'',name:''},pos:'19',ref:'',refNo:'',items:[{n:'',d:'',c:'',u:'',q:'',r:'',g:''}]};A.go('form')};
-A.mode=b=>{S.F.b2b=!!b;render()};
-A.add=()=>{S.F.items.push({n:'',d:'',c:'',u:'',q:'',r:'',g:''});render()};
+ S.F={type:t,companyId:S.co[0].id,date:new Date().toISOString().slice(0,10),b2b:true,exp:false,reason:'',rem:'',fin:'0',cur:'USD',fx:'',lutOn:'1',lut:'',sb:'',ship:{n:'',g:'',a:'',s:''},sup:'G',dir:'B',buyer:{gstin:'',trade:'',legal:'',addr:'',name:'',country:''},pos:'19',ref:'',refNo:'',items:[{n:'',d:'',c:'',h:'',u:'',q:'',r:'',g:''}]};A.go('form')};
+A.mode=m=>{if(S.F.type!='inv')return;S.F.b2b=m==1;S.F.exp=m==2;render()};
+A.add=()=>{S.F.items.push({n:'',d:'',c:'',h:'',u:'',q:'',r:'',g:''});render()};
 A.del=i=>{S.F.items.splice(i,1);if(!S.F.items.length)A.add();else render()};
 A.save=async()=>{const F=S.F,co=S.co.find(x=>x.id==F.companyId),b=F.buyer,nm=F.b2b?(b.trade||b.legal):b.name;
  if(!co)return alert('Select a company');
@@ -80,10 +114,14 @@ A.save=async()=>{const F=S.F,co=S.co.find(x=>x.id==F.companyId),b=F.buyer,nm=F.b
  if(!nm)return alert('Enter buyer name');
  if(F.type!='inv'&&!F.ref)return alert('Select the invoice this note is against');
  const items=F.items.filter(i=>i.n&&+i.q);if(!items.length)return alert('Add at least one item with quantity');
- const c=calc(items,F.pos),fy=fyOf(F.date),k=`${co.id}_${F.type}_${fy}`;let no;
+ if(F.type!='inv'&&!F.reason)return alert('Select a reason for the '+TL[F.type]+'.');
+ if(!(calc(items,epos(F),ssOf(co),zero(F)).tx>0))return alert('The amount must be greater than zero.');
+ const ck=chk({...F,items});if(ck.errs.length)return alert('Cannot issue this credit note:\n\n• '+ck.errs.join('\n• '));
+ const w=warns(F,co);if(w.length&&!confirm('Please check before confirming:\n\n• '+w.join('\n• ')+'\n\nConfirm anyway?'))return;
+ const ep=epos(F),ss=ssOf(co),c=calc(items,ep,ss,zero(F)),fy=fyOf(F.date),k=`${co.id}_${F.type}_${fy}`;let no;
  try{await runTransaction(db,async t=>{const cr=D('counters',k),s=await t.get(cr),n=(s.exists()?s.data().n:0)+1;
   no=`${co.test?'TEST/':''}${PRE[F.type]}/${String(n).padStart(4,'0')}/${fy}`;t.set(cr,{n});
-  t.set(D('docs',co.id+'_'+no.replace(/\//g,'-')),{type:F.type,no,fy,companyId:co.id,companyName:co.name,date:F.date,b2b:F.b2b,buyer:b,name:nm,pos:F.pos,items,ref:F.ref,refNo:F.refNo||'',tx:c.tx,gst:c.gst,tot:c.tot,status:'active',test:!!co.test,ts:Date.now()})});
+  t.set(D('docs',co.id+'_'+no.replace(/\//g,'-')),{type:F.type,no,fy,companyId:co.id,companyName:co.name,date:F.date,b2b:F.b2b,buyer:b,name:nm,pos:ep,ss,sup:F.sup,dir:F.dir||'B',ship:(F.sup=='G'&&!F.exp&&(F.ship.n||F.ship.g||F.ship.a||F.ship.s))?F.ship:null,...(F.exp?{exp:true,cur:F.cur,fx:+F.fx,lutOn:isLut(F),lut:F.lut||'',sb:F.sb||''}:{}),totInr:F.exp?r2(c.tot*(+F.fx)):c.tot,items,ref:F.ref,refNo:F.refNo||'',refDate:(S.ds.find(x=>x.id==F.ref)||{}).date||'',reason:F.reason||'',rem:F.rem||'',fin:F.type=='cn'&&F.fin=='1',tx:c.tx,gst:c.gst,tot:c.tot,status:'active',test:!!co.test,ts:Date.now()})});
   alert('Created '+no);A.go('list')}catch(x){alert('Could not confirm (internet needed to allot the number): '+x.message)}};
 A.cancel=async id=>{const d=S.ds.find(x=>x.id==id),r=prompt('Reason for cancelling '+d.no+'? (the number stays used)');if(!r||!r.trim())return;
  await updateDoc(D('docs',id),{status:'cancelled',cancelReason:r.trim(),cancelAt:Date.now()})};
@@ -95,47 +133,74 @@ A.editCo=id=>{S.C={...S.co.find(x=>x.id==id)};A.go('co')};
 A.saveCo=async()=>{const C=S.C;if(!C.name)return alert('Enter company name');await setDoc(D('companies',C.id),{name:C.name,address:C.address,gstin:C.gstin,logo:C.logo||'',test:!!C.test});A.go('cos')};
 A.logo=f=>{if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,240/im.width),cv=document.createElement('canvas');cv.width=im.width*s;cv.height=im.height*s;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);S.C.logo=cv.toDataURL('image/png');render()};im.src=r.result};r.readAsDataURL(f)};
 
-A.pdf=id=>{const d=S.ds.find(x=>x.id==id),co=S.co.find(x=>x.id==d.companyId)||{name:d.companyName},c=calc(d.items,d.pos),P=new jspdf.jsPDF(),W=210,b=d.buyer;
+A.pdf=id=>{const d=S.ds.find(x=>x.id==id),co=S.co.find(x=>x.id==d.companyId)||{name:d.companyName},ss=d.ss||'19',c=calc(d.items,d.pos,ss,d.exp&&d.lutOn||d.fin),P=new jspdf.jsPDF(),W=210,b=d.buyer,sy=d.exp?d.cur:'Rs.',M=n=>sy+' '+N(n),H=(t,r)=>r?{content:t,styles:{halign:'right'}}:t,R=t=>({content:String(t),styles:{halign:'right'}}),ir=n=>'Rs. '+N(r2(n*(d.fx||0)));
  if(co.logo){const p=P.getImageProperties(co.logo),s=Math.min(24/p.width,24/p.height);P.addImage(co.logo,'PNG',14,10,p.width*s,p.height*s)}
  P.setFont('helvetica','bold').setFontSize(15).text(co.name,42,16);
  P.setFont('helvetica','normal').setFontSize(9).text(P.splitTextToSize(co.address||'',W-56),42,22);P.text('GSTIN: '+(co.gstin||'-'),42,35);P.line(14,39,196,39);
- P.setFont('helvetica','bold').setFontSize(13).text(TL[d.type].toUpperCase(),W/2,47,{align:'center'});
- P.setFont('helvetica','normal').setFontSize(9).text(`No: ${d.no}\nDate: ${dt(d.date)}`+(d.refNo?`\nAgainst Invoice: ${d.refNo}`:''),14,55);
- const bl=d.b2b?[`Buyer: ${b.trade||''}`,`Legal name: ${b.legal||''}`,`GSTIN: ${b.gstin}`]:[`Buyer: ${b.name}`];
- P.text([...bl,...P.splitTextToSize('Address: '+(b.addr||''),90),'Place of supply: '+posN(d.pos)],110,55);
- const hs={fillColor:[26,86,219]};
- P.autoTable({startY:90,head:[['#','Item','Category','Unit','Qty','Rate','Taxable']],body:d.items.map((i,k)=>[k+1,i.n+(i.d?'\n'+i.d:''),i.c||'',i.u||'',i.q,N(i.r),N(c.rows[k].t)]),styles:{fontSize:8},headStyles:hs});
- P.autoTable({startY:P.lastAutoTable.finalY+6,head:[['Item','Taxable','GST %','CGST','SGST','IGST','Total']],body:d.items.map((i,k)=>{const r=c.rows[k];return[i.n,N(r.t),i.g||0,N(r.c),N(r.s),N(r.i),N(r.t+r.g)]}),styles:{fontSize:8},headStyles:hs,columnStyles:{1:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'}}});
- let y=P.lastAutoTable.finalY+8;if(y>260){P.addPage();y=20}
- P.setFontSize(10).text(`Total Taxable Value: Rs. ${N(c.tx)}\nTotal GST: Rs. ${N(c.gst)}`,196,y,{align:'right'});
- P.setFont('helvetica','bold').setFontSize(12).text(`Total ${d.type=='inv'?'Invoice':TL[d.type]} Value: Rs. ${N(c.tot)}`,196,y+14,{align:'right'});
- P.setFont('helvetica','normal').setFontSize(9).text('For '+co.name,196,y+30,{align:'right'});
+ P.setFont('helvetica','bold').setFontSize(13).text(d.fin?'FINANCIAL (COMMERCIAL) CREDIT NOTE':d.exp&&d.type=='inv'?'EXPORT INVOICE':TL[d.type].toUpperCase(),W/2,47,{align:'center'});
+ const sh=d.ship||{},L=['No: '+d.no,'Date: '+dt(d.date)];if(d.refNo)L.push('Against Invoice: '+d.refNo+(d.refDate?' dated '+dt(d.refDate):''));if(d.reason)L.push(...P.splitTextToSize('Reason: '+d.reason+(d.rem?' ('+d.rem+')':''),88));L.push('Supply of: '+(d.sup=='S'?'Services':'Goods'));
+ if(sh.n){L.push('',d.dir=='T'?'Ship to (bill-to/ship-to supply):':'Ship to:',sh.n);if(sh.g)L.push('GSTIN: '+sh.g);if(sh.a)L.push(...P.splitTextToSize(sh.a,85));if(sh.s)L.push('State: '+posN(sh.s))}
+ const bl=d.exp?['Buyer: '+b.name,'Country: '+(b.country||'')]:d.b2b?['Buyer: '+(b.trade||''),'Legal name: '+(b.legal||''),'GSTIN: '+b.gstin]:['Buyer: '+b.name];
+ const Rr=[...bl,...P.splitTextToSize('Address: '+(b.addr||''),90),'Place of supply: '+posN(d.pos)];
+ P.setFont('helvetica','normal').setFontSize(9).text(L,14,55);P.text(Rr,110,55);
+ const y0=Math.max(90,55+3.9*Math.max(L.length,Rr.length)+4),st={fontSize:8,lineColor:[205,200,225],lineWidth:.2,cellPadding:2},hs={fillColor:[42,23,104],textColor:255};
+ P.autoTable({startY:y0,theme:'grid',head:[['#','Item','Category','HSN/SAC','Unit',H('Qty',1),H('Rate',1),H('Taxable',1)]],body:d.items.map((i,k)=>[k+1,i.n+(i.d?'\n'+i.d:''),i.c||'',i.h||'',i.u||'',R(i.q),R(M(i.r)),R(M(c.rows[k].t))]),styles:st,headStyles:hs});
+ const tc=c.intra?[['CGST','c'],[sl(ss),'s']]:[['IGST','i']];
+ P.autoTable({startY:P.lastAutoTable.finalY+6,theme:'grid',head:[['Item','HSN/SAC',H('Taxable',1),H('GST %',1),...tc.map(x=>H(x[0],1)),H('Total',1)]],body:d.items.map((i,k)=>{const r=c.rows[k];return[i.n,i.h||'',R(M(r.t)),R((d.exp&&d.lutOn||d.fin?0:(i.g||0))+'%'),...tc.map(x=>R(M(r[x[1]]))),R(M(r.t+r.g))]}),styles:st,headStyles:hs});
+ let y=P.lastAutoTable.finalY+8;if(y>235){P.addPage();y=20}
+ const stm=d.fin?'Financial / commercial credit note. Not a credit note under section 34 of the CGST Act; no adjustment of GST.':d.exp?(d.lutOn?'SUPPLY MEANT FOR EXPORT UNDER LUT/BOND WITHOUT PAYMENT OF INTEGRATED TAX'+(d.lut?'\nLUT: '+d.lut:''):'SUPPLY MEANT FOR EXPORT ON PAYMENT OF INTEGRATED TAX')+(d.sb?'\nPort code / Shipping bill: '+d.sb:''):(c.intra?'Intra-State supply: CGST + '+sl(ss):'Inter-State supply: IGST');
+ P.setFont('helvetica','bold').setFontSize(8).text(P.splitTextToSize(stm,88),14,y);
+ P.setFont('helvetica','normal').setFontSize(10).text(`Total Taxable Value: ${M(c.tx)}\nTotal GST: ${M(c.gst)}`,196,y,{align:'right'});
+ P.setFont('helvetica','bold').setFontSize(12).text(`Total ${d.type=='inv'?'Invoice':TL[d.type]} Value: ${M(c.tot)}`,196,y+14,{align:'right'});
+ let y2=y+30;if(d.exp){P.setFont('helvetica','normal').setFontSize(9).text([`Exchange rate: 1 ${d.cur} = Rs. ${d.fx}`,`Taxable value (INR): ${ir(c.tx)}`,`IGST (INR): ${ir(c.gst)}`,`Total (INR): ${ir(c.tot)}`],196,y+22,{align:'right'});y2=y+50}
+ P.setFont('helvetica','normal').setFontSize(9).text('For '+co.name,196,y2,{align:'right'});
  if(d.test)P.setTextColor(245,158,11).setFontSize(54).text('TEST - NOT VALID',W/2,105,{angle:35,align:'center'});
- if(d.status=='cancelled'){P.setTextColor(210,0,0).setFontSize(60).text('CANCELLED',W/2,150,{angle:35,align:'center'});P.setFontSize(9).text('Cancelled: '+d.cancelReason,14,285)}
+ if(d.status=='cancelled'){P.setTextColor(210,0,0).setFontSize(60).text('CANCELLED',W/2,190,{angle:35,align:'center'});P.setFontSize(9).text('Cancelled: '+d.cancelReason,14,285)}
  P.save(d.no.replace(/\//g,'-')+'.pdf')};
 
-function upd(){const F=S.F,c=calc(F.items,F.pos);c.rows.forEach((r,i)=>{set('t'+i,N(r.t));set('x'+i,N(r.t));set('c'+i,N(r.c));set('s'+i,N(r.s));set('i'+i,N(r.i));set('y'+i,N(r.t+r.g));set('n'+i,F.items[i].n||'-')});set('Tt',N(c.tx));set('Tg',N(c.gst));set('Tv',N(c.tot))}
+function upd(){const F=S.F,co=S.co.find(x=>x.id==F.companyId),ep=epos(F),ss=ssOf(co),lut=isLut(F),c=calc(F.items,ep,ss,zero(F)),sy=F.exp?F.cur:'₹',m=n=>sy+' '+N(n);
+ c.rows.forEach((r,i)=>{set('t'+i,m(r.t));set('x'+i,m(r.t));set('c'+i,m(r.c));set('s'+i,m(r.s));set('i'+i,m(r.i));set('y'+i,m(r.t+r.g));set('n'+i,F.items[i].n||'-');set('h'+i,F.items[i].h||'-')});
+ set('Tt',N(c.tx));set('Tg',N(c.gst));set('Tv',N(c.tot));
+ const fx=+F.fx||0,ir=n=>'₹ '+N(r2(n*fx)),ti=document.getElementById('Ti');if(ti)ti.innerHTML='In INR @ '+fx+': Taxable '+ir(c.tx)+' · IGST '+ir(c.gst)+' · <b>Total '+ir(c.tot)+'</b>';
+ const w=warns(F,co),ck=chk(F),box=document.getElementById('wn');
+ if(box)box.innerHTML='<b>Place of supply: '+e(posN(ep))+'</b> · supplier state '+ss+' → '+(F.type=='cn'&&F.fin=='1'?'<b>Financial credit note – no GST</b>':F.exp?(lut?'<b>Export under LUT – no IGST</b>':'<b>Export with payment of IGST</b>'):c.intra?'<b>CGST + '+sl(ss)+'</b> (intra-state)':'<b>IGST</b> (inter-state)')+(ck.info?'<div><small>'+ck.info+'</small></div>':'')+(F.exp&&F.sup=='S'?'<div><small>Export of services needs: recipient outside India, place of supply outside India, payment in convertible foreign exchange, and supplier and recipient not merely establishments of a distinct person.</small></div>':'')+(ck.errs.length?'<ul class=er>'+ck.errs.map(t=>'<li>'+e(t)+'</li>').join('')+'</ul>':'')+(w.length?'<ul>'+w.map(t=>'<li>'+e(t)+'</li>').join('')+'</ul>':'')}
 
 const loginH=()=>`<main class=lo><div class="c" style="flex-direction:column;border:0"><img src="icon-512.png"><h2>iVoice</h2><div class=g style="width:100%"><label>Email<input id=em type=email></label><label>Password<input id=pw type=password></label></div><div><button onclick="A.login(0)">Sign in</button> <button class=s onclick="A.login(1)">Create account</button></div></div></main>`;
 const navH=()=>`<header><img src="icon-192.png" alt=""><b>iVoice</b><button onclick="A.go('list')">Documents</button><button onclick="A.new('inv')">+ Invoice</button><button onclick="A.new('cn')">+ Credit Note</button><button onclick="A.new('dn')">+ Debit Note</button><button onclick="A.go('cos')">Companies</button><button onclick="A.out()">Sign out</button></header>`;
 function listH(){const l=S.ds.filter(d=>S.fl=='all'||d.type==S.fl);
  return `<div class=g><label>Show<select onchange="A.fl(this.value)">${[['all','All'],['inv','Invoices'],['cn','Credit Notes'],['dn','Debit Notes']].map(([v,t])=>`<option value=${v} ${S.fl==v?'selected':''}>${t}</option>`).join('')}</select></label></div>`+
- (l.map(d=>`<div class=c><div class=m><b>${d.no}</b> <span class="bd ${d.type}">${TL[d.type]}</span>${d.test?' <span class="bd dn">TEST</span>':''}<br><small>${dt(d.date)} · ${e(d.companyName)} · ${e(d.name)}${d.refNo?' · vs '+d.refNo:''}</small>${d.status=='cancelled'?`<br><span class=x>Cancelled: ${e(d.cancelReason)}</span>`:''}</div><b>₹${N(d.tot)}</b><button class=s onclick="A.pdf('${d.id}')">PDF</button>${d.status=='active'?`<button class=d onclick="A.cancel('${d.id}')">Cancel</button>`:''}</div>`).join('')||'<p>No documents yet.</p>')}
+ (l.map(d=>`<div class=c><div class=m><b>${d.no}</b> <span class="bd ${d.type}">${TL[d.type]}</span>${d.test?' <span class="bd dn">TEST</span>':''}${d.exp?' <span class="bd inv">EXPORT</span>':''}<br><small>${dt(d.date)} · ${e(d.companyName)} · ${e(d.name)}${d.refNo?' · vs '+d.refNo:''}</small>${d.status=='cancelled'?`<br><span class=x>Cancelled: ${e(d.cancelReason)}</span>`:''}</div><b>${d.exp?d.cur+' ':'₹'}${N(d.tot)}</b><button class=s onclick="A.pdf('${d.id}')">PDF</button>${d.status=='active'?`<button class=d onclick="A.cancel('${d.id}')">Cancel</button>`:''}</div>`).join('')||'<p>No documents yet.</p>')}
 function cosH(){return `<button onclick="A.newCo()">+ Add company</button>${S.ds.some(d=>d.test)?` <button class=d onclick="A.clearTest()">Clear test data (${S.ds.filter(d=>d.test).length})</button>`:''}<br><br>`+S.co.map(x=>`<div class=c>${x.logo?`<img class=lg src="${x.logo}">`:''}<div class=m><b>${e(x.name)}</b>${x.test?' <span class="bd dn">TEST</span>':''}<br><small>${e(x.gstin)}</small></div><button class=s onclick="A.editCo('${x.id}')">Edit</button></div>`).join('')}
 function coH(){const C=S.C,P=k=>`data-p="C:${k}"`;return `<h3>Company</h3><div class=g><label>Company name<input ${P('name')} value="${e(C.name)}"></label><label>GSTIN<input ${P('gstin')} value="${e(C.gstin)}"></label><label>Address<textarea rows=3 ${P('address')}>${e(C.address)}</textarea></label>${S.co.find(x=>x.id==C.id)?`<label>Type<input disabled value="${C.test?'Test company':'Real company'}"></label>`:`<label>Company type<select onchange="A.tst(this.value=='1')"><option value=0>Real company</option><option value=1 ${C.test?'selected':''}>Test company (TEST numbers, watermarked PDF)</option></select></label>`}<label>Logo (png/jpg)<input type=file accept="image/*" onchange="A.logo(this.files[0])"></label></div>${C.logo?`<img class=lg src="${C.logo}"><br><br>`:''}<button onclick="A.saveCo()">Save company</button>`}
-function formH(){const F=S.F,P=k=>`data-p="F:${k}"`,b=F.buyer,inv=S.ds.filter(d=>d.type=='inv'&&d.status=='active'&&d.companyId==F.companyId),f=(k,l)=>`<label>${l}<input ${P('buyer.'+k)} value="${e(b[k])}"></label>`;
- const num=(i,k)=>`<td><input type=number step=any inputmode=decimal ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`,txt=(i,k)=>`<td><input ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`;
- return `<h3>New ${TL[F.type]}</h3>${(S.co.find(x=>x.id==F.companyId)||{}).test?'<p class=x>TEST company – numbers are TEST/… and the PDF is watermarked</p>':''}<div class=g>
+function formH(){const F=S.F,P=k=>`data-p="F:${k}"`,b=F.buyer,co=S.co.find(x=>x.id==F.companyId)||{},ep=epos(F),ss=ssOf(co),nt=F.type!='inv',dis=nt?'disabled':'',lock=(F.sup=='G'&&F.dir=='T'&&F.b2b&&!F.exp)||F.exp||nt,lut=isLut(F),z0=zero(F),sy=F.exp?F.cur:'₹',sh=F.ship,inv=S.ds.filter(d=>d.type=='inv'&&d.status=='active'&&d.companyId==F.companyId),f=(k,l)=>`<label>${l}<input ${dis} ${P('buyer.'+k)} value="${e(b[k])}"></label>`,fs=(k,l)=>`<label>${l}<input ${dis} ${P('ship.'+k)} value="${e(sh[k])}"></label>`;
+ const num=(i,k)=>`<td><input type=number step=any inputmode=decimal ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`,txt=(i,k)=>`<td><input ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`,cur=(i,k)=>`<td class=nw>${sy} <input type=number step=any inputmode=decimal ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`,gin=i=>z0?`<td><input type=number value=0 disabled></td>`:num(i,'g');
+ const uq=i=>`<td><select ${P(`items.${i}.u`)}><option value="">Select</option>${UQC.map(u=>`<option value="${u.slice(0,3)}" ${F.items[i].u==u.slice(0,3)?'selected':''}>${u.replace('-',' – ')}</option>`).join('')}</select></td>`;
+ const mb=(m,t,on)=>`<button class="${on?'':'s'}" ${dis} onclick="A.mode(${m})">${t}</button> `,stsel=v=>`<option value="">–</option>`+ST.map(s=>`<option value="${s.slice(0,2)}" ${s.slice(0,2)==v?'selected':''}>${s}</option>`).join('');
+ const RS=F.type=='cn'?['Sales return','Post-sale discount','Deficiency in goods/services','Excess billing / correction','Other']:['Price increase / undercharge','Additional supply / charge','Correction in invoice','Other'];
+ const top=`<h3>New ${TL[F.type]}</h3>${co.test?'<p class=x>TEST company – numbers are TEST/… and the PDF is watermarked</p>':''}<div class=g>
 <label>Company<select ${P('companyId')} data-r>${S.co.map(x=>`<option value="${x.id}" ${x.id==F.companyId?'selected':''}>${e(x.name)}</option>`).join('')}</select></label>
 <label>Date<input type=date ${P('date')} value="${F.date}"></label>
-${F.type!='inv'?`<label>Against invoice<select ${P('ref')} data-r><option value="">Select…</option>${inv.map(d=>`<option value="${d.id}" ${d.id==F.ref?'selected':''}>${d.no} – ${e(d.name)}</option>`).join('')}</select></label>`:''}
-<label>Place of supply<select ${P('pos')} data-r>${ST.map(s=>`<option value="${s.slice(0,2)}" ${s.slice(0,2)==F.pos?'selected':''}>${s}</option>`).join('')}</select></label></div>
-<p><button class="${F.b2b?'':'s'}" onclick="A.mode(1)">B2B</button> <button class="${F.b2b?'s':''}" onclick="A.mode(0)">B2C</button> <small>${F.pos=='19'?'CGST + SGST':'IGST'}</small></p>
-<div class=g>${F.b2b?f('gstin','Buyer GSTIN')+f('trade','Trade name')+f('legal','Legal name')+f('addr','Address'):f('name','Buyer name')+f('addr','Address')}</div>
-<div class=w><table><tr><th>Item name<th>Description<th>Category<th>Unit<th>Qty<th>Rate<th>Taxable<th></tr>${F.items.map((x,i)=>`<tr>${txt(i,'n')}${txt(i,'d')}${txt(i,'c')}${txt(i,'u')}${num(i,'q')}${num(i,'r')}<td class=r id=t${i}>0.00<td><button class=d onclick="A.del(${i})">×</button></tr>`).join('')}</table></div>
+${nt?`<label>Against invoice<select ${P('ref')} data-r><option value="">Select…</option>${inv.map(d=>`<option value="${d.id}" ${d.id==F.ref?'selected':''}>${d.no} – ${e(d.name)}</option>`).join('')}</select></label>`:''}</div>`;
+ if(nt&&!F.ref)return top+'<p>Select the invoice this note is against to continue. Buyer, place of supply and supply type are taken from it and cannot be changed.</p>';
+ return top+`<div class=g>
+${nt?`<label>Reason<select ${P('reason')}><option value="">Select…</option>${RS.map(r=>`<option ${F.reason==r?'selected':''}>${r}</option>`).join('')}</select></label><label>Remarks (optional)<input ${P('rem')} value="${e(F.rem)}"></label>`:''}
+${F.type=='cn'?`<label>Credit note type<select ${P('fin')} data-r><option value=0 ${F.fin!='1'?'selected':''}>GST credit note (s.34)</option><option value=1 ${F.fin=='1'?'selected':''}>Financial credit note (no GST adjustment)</option></select></label>`:''}
+<label>Supply of<select ${dis} ${P('sup')} data-r><option value=G ${F.sup=='G'?'selected':''}>Goods</option><option value=S ${F.sup=='S'?'selected':''}>Services</option></select></label>
+${F.sup=='G'&&!F.exp?`<label>Goods delivered<select ${dis} ${P('dir')} data-r><option value=B ${F.dir=='B'?'selected':''}>To the buyer (place of supply = delivery state)</option><option value=T ${F.dir=='T'?'selected':''}>To another person on buyer's direction – bill-to/ship-to (place of supply = buyer's state)</option></select></label>`:''}
+<label>Place of supply${lock?' (auto)':''}<select ${P('pos')} data-r ${lock?'disabled':''}>${ST.map(s=>`<option value="${s.slice(0,2)}" ${s.slice(0,2)==ep?'selected':''}>${s}</option>`).join('')}</select></label></div>
+<p>${mb(1,'B2B',F.b2b)}${mb(0,'B2C',!F.b2b&&!F.exp)}${mb(2,'Export',F.exp)}</p>
+${F.exp?`<div class=g>${f('name','Buyer name')}${f('addr','Buyer address')}${f('country','Country')}
+<label>Currency<select ${dis} ${P('cur')} data-r>${CUR.map(c=>`<option ${c==F.cur?'selected':''}>${c}</option>`).join('')}</select></label>
+<label>Exchange rate (₹ per 1 ${F.cur})<input ${dis} type=number step=any ${P('fx')} value="${e(F.fx)}"></label>
+<label>Export type<select ${dis} ${P('lutOn')} data-r><option value=1 ${lut?'selected':''}>Under LUT – without payment of IGST</option><option value=0 ${lut?'':'selected'}>With payment of IGST</option></select></label>
+${lut?`<label>LUT number &amp; date<input ${dis} ${P('lut')} value="${e(F.lut)}"></label>`:''}${F.sup=='G'?`<label>Port code / Shipping bill no. &amp; date<input ${dis} ${P('sb')} value="${e(F.sb)}"></label>`:''}</div>`:
+`<div class=g>${F.b2b?f('gstin','Buyer GSTIN')+f('trade','Trade name')+f('legal','Legal name')+f('addr','Address'):f('name','Buyer name')+f('addr','Address')}</div>`}
+${F.sup=='G'&&!F.exp?`<h4>Ship to ${F.dir=='T'?'(required – bill-to/ship-to)':'(optional – if different from buyer)'}</h4><div class=g>${fs('n','Name')}${fs('g','GSTIN (if registered)')}${fs('a','Address')}<label>State<select ${dis} ${P('ship.s')}>${stsel(sh.s)}</select></label></div>`:''}
+<div id=wn class=wn></div>
+<div class=w><table><tr><th>Item name<th>Description<th>Category<th>HSN/SAC<th>Unit (UQC)<th class=r>Qty<th class=r>Rate (${sy})<th class=r>Taxable (${sy})<th></tr>${F.items.map((x,i)=>`<tr>${txt(i,'n')}${txt(i,'d')}${txt(i,'c')}${txt(i,'h')}${uq(i)}${num(i,'q')}${cur(i,'r')}<td class=r id=t${i}>${sy} 0.00<td><button class=d onclick="A.del(${i})">×</button></tr>`).join('')}</table></div>
 <button class=s onclick="A.add()">+ Add item</button><h4>GST calculation</h4>
-<div class=w><table><tr><th>Item<th>Taxable<th>GST %<th>CGST<th>SGST<th>IGST<th>Total</tr>${F.items.map((x,i)=>`<tr><td id=n${i}>-<td class=r id=x${i}>0.00${num(i,'g')}<td class=r id=c${i}>0.00<td class=r id=s${i}>0.00<td class=r id=i${i}>0.00<td class=r id=y${i}>0.00</tr>`).join('')}</table></div>
-<div class=tot>Total Taxable Value: ₹<span id=Tt>0.00</span><br>Total GST: ₹<span id=Tg>0.00</span><br><b>Total Value: ₹<span id=Tv>0.00</span></b></div><button onclick="A.save()">Confirm &amp; generate number</button>`}
+<div class=w><table><tr><th>Item<th>HSN/SAC<th class=r>Taxable (${sy})<th class=r>GST %<th class=r>CGST (${sy})<th class=r>${sl(ss)} (${sy})<th class=r>IGST (${sy})<th class=r>Total (${sy})</tr>${F.items.map((x,i)=>`<tr><td id=n${i}>-<td id=h${i}>-<td class=r id=x${i}>${sy} 0.00${gin(i)}<td class=r id=c${i}>${sy} 0.00<td class=r id=s${i}>${sy} 0.00<td class=r id=i${i}>${sy} 0.00<td class=r id=y${i}>${sy} 0.00</tr>`).join('')}</table></div>
+<div class=tot>Total Taxable Value: ${sy} <span id=Tt>0.00</span><br>Total GST: ${sy} <span id=Tg>0.00</span><br><b>Total Value: ${sy} <span id=Tv>0.00</span></b>${F.exp?'<br><small id=Ti></small>':''}</div><button onclick="A.save()">Confirm &amp; generate number</button>`}
 
 function render(){const a=$('#app');if(!S.u){a.innerHTML=loginH();return}
  a.innerHTML=navH()+'<main>'+({list:listH,form:formH,cos:cosH,co:coH})[S.v]()+'</main>';if(S.v=='form')upd()}
