@@ -38,7 +38,7 @@ img.lg{max-height:50px;max-width:120px;object-fit:contain}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,updateDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // ===== PASTE YOUR FIREBASE WEB CONFIG HERE =====
 const cfg={apiKey:"AIzaSyBl4c7ec8G_rxd9TMOFAiQRy0aA4XWUrpU",authDomain:"ivoice-invoice-generation.firebaseapp.com",projectId:"ivoice-invoice-generation",storageBucket:"ivoice-invoice-generation.firebasestorage.app",messagingSenderId:"742146013348",appId:"1:742146013348:web:df2d303338f3e4b2b60e31"};
@@ -82,14 +82,17 @@ A.save=async()=>{const F=S.F,co=S.co.find(x=>x.id==F.companyId),b=F.buyer,nm=F.b
  const items=F.items.filter(i=>i.n&&+i.q);if(!items.length)return alert('Add at least one item with quantity');
  const c=calc(items,F.pos),fy=fyOf(F.date),k=`${co.id}_${F.type}_${fy}`;let no;
  try{await runTransaction(db,async t=>{const cr=D('counters',k),s=await t.get(cr),n=(s.exists()?s.data().n:0)+1;
-  no=`${PRE[F.type]}/${String(n).padStart(4,'0')}/${fy}`;t.set(cr,{n});
-  t.set(D('docs',co.id+'_'+no.replace(/\//g,'-')),{type:F.type,no,fy,companyId:co.id,companyName:co.name,date:F.date,b2b:F.b2b,buyer:b,name:nm,pos:F.pos,items,ref:F.ref,refNo:F.refNo||'',tx:c.tx,gst:c.gst,tot:c.tot,status:'active',ts:Date.now()})});
+  no=`${co.test?'TEST/':''}${PRE[F.type]}/${String(n).padStart(4,'0')}/${fy}`;t.set(cr,{n});
+  t.set(D('docs',co.id+'_'+no.replace(/\//g,'-')),{type:F.type,no,fy,companyId:co.id,companyName:co.name,date:F.date,b2b:F.b2b,buyer:b,name:nm,pos:F.pos,items,ref:F.ref,refNo:F.refNo||'',tx:c.tx,gst:c.gst,tot:c.tot,status:'active',test:!!co.test,ts:Date.now()})});
   alert('Created '+no);A.go('list')}catch(x){alert('Could not confirm (internet needed to allot the number): '+x.message)}};
 A.cancel=async id=>{const d=S.ds.find(x=>x.id==id),r=prompt('Reason for cancelling '+d.no+'? (the number stays used)');if(!r||!r.trim())return;
  await updateDoc(D('docs',id),{status:'cancelled',cancelReason:r.trim(),cancelAt:Date.now()})};
-A.newCo=()=>{S.C={id:crypto.randomUUID().slice(0,8),name:'',address:'',gstin:'',logo:''};A.go('co')};
+A.tst=v=>{S.C.test=v};
+A.clearTest=async()=>{const t=S.ds.filter(d=>d.test);if(!t.length||!confirm('Permanently delete '+t.length+' TEST document(s) and reset test numbering? Real documents are not touched.'))return;
+ try{const ks=new Set(t.map(d=>`${d.companyId}_${d.type}_${d.fy}`));for(const d of t)await deleteDoc(D('docs',d.id));for(const k of ks)await deleteDoc(D('counters',k));alert('Test data cleared')}catch(x){alert(x.message)}};
+A.newCo=()=>{S.C={id:crypto.randomUUID().slice(0,8),name:'',address:'',gstin:'',logo:'',test:false};A.go('co')};
 A.editCo=id=>{S.C={...S.co.find(x=>x.id==id)};A.go('co')};
-A.saveCo=async()=>{const C=S.C;if(!C.name)return alert('Enter company name');await setDoc(D('companies',C.id),{name:C.name,address:C.address,gstin:C.gstin,logo:C.logo||''});A.go('cos')};
+A.saveCo=async()=>{const C=S.C;if(!C.name)return alert('Enter company name');await setDoc(D('companies',C.id),{name:C.name,address:C.address,gstin:C.gstin,logo:C.logo||'',test:!!C.test});A.go('cos')};
 A.logo=f=>{if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,240/im.width),cv=document.createElement('canvas');cv.width=im.width*s;cv.height=im.height*s;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);S.C.logo=cv.toDataURL('image/png');render()};im.src=r.result};r.readAsDataURL(f)};
 
 A.pdf=id=>{const d=S.ds.find(x=>x.id==id),co=S.co.find(x=>x.id==d.companyId)||{name:d.companyName},c=calc(d.items,d.pos),P=new jspdf.jsPDF(),W=210,b=d.buyer;
@@ -107,6 +110,7 @@ A.pdf=id=>{const d=S.ds.find(x=>x.id==id),co=S.co.find(x=>x.id==d.companyId)||{n
  P.setFontSize(10).text(`Total Taxable Value: Rs. ${N(c.tx)}\nTotal GST: Rs. ${N(c.gst)}`,196,y,{align:'right'});
  P.setFont('helvetica','bold').setFontSize(12).text(`Total ${d.type=='inv'?'Invoice':TL[d.type]} Value: Rs. ${N(c.tot)}`,196,y+14,{align:'right'});
  P.setFont('helvetica','normal').setFontSize(9).text('For '+co.name,196,y+30,{align:'right'});
+ if(d.test)P.setTextColor(245,158,11).setFontSize(54).text('TEST - NOT VALID',W/2,105,{angle:35,align:'center'});
  if(d.status=='cancelled'){P.setTextColor(210,0,0).setFontSize(60).text('CANCELLED',W/2,150,{angle:35,align:'center'});P.setFontSize(9).text('Cancelled: '+d.cancelReason,14,285)}
  P.save(d.no.replace(/\//g,'-')+'.pdf')};
 
@@ -116,12 +120,12 @@ const loginH=()=>`<main class=lo><div class="c" style="flex-direction:column;bor
 const navH=()=>`<header><img src="icon-192.png" alt=""><b>iVoice</b><button onclick="A.go('list')">Documents</button><button onclick="A.new('inv')">+ Invoice</button><button onclick="A.new('cn')">+ Credit Note</button><button onclick="A.new('dn')">+ Debit Note</button><button onclick="A.go('cos')">Companies</button><button onclick="A.out()">Sign out</button></header>`;
 function listH(){const l=S.ds.filter(d=>S.fl=='all'||d.type==S.fl);
  return `<div class=g><label>Show<select onchange="A.fl(this.value)">${[['all','All'],['inv','Invoices'],['cn','Credit Notes'],['dn','Debit Notes']].map(([v,t])=>`<option value=${v} ${S.fl==v?'selected':''}>${t}</option>`).join('')}</select></label></div>`+
- (l.map(d=>`<div class=c><div class=m><b>${d.no}</b> <span class="bd ${d.type}">${TL[d.type]}</span><br><small>${dt(d.date)} · ${e(d.companyName)} · ${e(d.name)}${d.refNo?' · vs '+d.refNo:''}</small>${d.status=='cancelled'?`<br><span class=x>Cancelled: ${e(d.cancelReason)}</span>`:''}</div><b>₹${N(d.tot)}</b><button class=s onclick="A.pdf('${d.id}')">PDF</button>${d.status=='active'?`<button class=d onclick="A.cancel('${d.id}')">Cancel</button>`:''}</div>`).join('')||'<p>No documents yet.</p>')}
-function cosH(){return `<button onclick="A.newCo()">+ Add company</button><br><br>`+S.co.map(x=>`<div class=c>${x.logo?`<img class=lg src="${x.logo}">`:''}<div class=m><b>${e(x.name)}</b><br><small>${e(x.gstin)}</small></div><button class=s onclick="A.editCo('${x.id}')">Edit</button></div>`).join('')}
-function coH(){const C=S.C,P=k=>`data-p="C:${k}"`;return `<h3>Company</h3><div class=g><label>Company name<input ${P('name')} value="${e(C.name)}"></label><label>GSTIN<input ${P('gstin')} value="${e(C.gstin)}"></label><label>Address<textarea rows=3 ${P('address')}>${e(C.address)}</textarea></label><label>Logo (png/jpg)<input type=file accept="image/*" onchange="A.logo(this.files[0])"></label></div>${C.logo?`<img class=lg src="${C.logo}"><br><br>`:''}<button onclick="A.saveCo()">Save company</button>`}
+ (l.map(d=>`<div class=c><div class=m><b>${d.no}</b> <span class="bd ${d.type}">${TL[d.type]}</span>${d.test?' <span class="bd dn">TEST</span>':''}<br><small>${dt(d.date)} · ${e(d.companyName)} · ${e(d.name)}${d.refNo?' · vs '+d.refNo:''}</small>${d.status=='cancelled'?`<br><span class=x>Cancelled: ${e(d.cancelReason)}</span>`:''}</div><b>₹${N(d.tot)}</b><button class=s onclick="A.pdf('${d.id}')">PDF</button>${d.status=='active'?`<button class=d onclick="A.cancel('${d.id}')">Cancel</button>`:''}</div>`).join('')||'<p>No documents yet.</p>')}
+function cosH(){return `<button onclick="A.newCo()">+ Add company</button>${S.ds.some(d=>d.test)?` <button class=d onclick="A.clearTest()">Clear test data (${S.ds.filter(d=>d.test).length})</button>`:''}<br><br>`+S.co.map(x=>`<div class=c>${x.logo?`<img class=lg src="${x.logo}">`:''}<div class=m><b>${e(x.name)}</b>${x.test?' <span class="bd dn">TEST</span>':''}<br><small>${e(x.gstin)}</small></div><button class=s onclick="A.editCo('${x.id}')">Edit</button></div>`).join('')}
+function coH(){const C=S.C,P=k=>`data-p="C:${k}"`;return `<h3>Company</h3><div class=g><label>Company name<input ${P('name')} value="${e(C.name)}"></label><label>GSTIN<input ${P('gstin')} value="${e(C.gstin)}"></label><label>Address<textarea rows=3 ${P('address')}>${e(C.address)}</textarea></label>${S.co.find(x=>x.id==C.id)?`<label>Type<input disabled value="${C.test?'Test company':'Real company'}"></label>`:`<label>Company type<select onchange="A.tst(this.value=='1')"><option value=0>Real company</option><option value=1 ${C.test?'selected':''}>Test company (TEST numbers, watermarked PDF)</option></select></label>`}<label>Logo (png/jpg)<input type=file accept="image/*" onchange="A.logo(this.files[0])"></label></div>${C.logo?`<img class=lg src="${C.logo}"><br><br>`:''}<button onclick="A.saveCo()">Save company</button>`}
 function formH(){const F=S.F,P=k=>`data-p="F:${k}"`,b=F.buyer,inv=S.ds.filter(d=>d.type=='inv'&&d.status=='active'&&d.companyId==F.companyId),f=(k,l)=>`<label>${l}<input ${P('buyer.'+k)} value="${e(b[k])}"></label>`;
  const num=(i,k)=>`<td><input type=number step=any inputmode=decimal ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`,txt=(i,k)=>`<td><input ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`;
- return `<h3>New ${TL[F.type]}</h3><div class=g>
+ return `<h3>New ${TL[F.type]}</h3>${(S.co.find(x=>x.id==F.companyId)||{}).test?'<p class=x>TEST company – numbers are TEST/… and the PDF is watermarked</p>':''}<div class=g>
 <label>Company<select ${P('companyId')} data-r>${S.co.map(x=>`<option value="${x.id}" ${x.id==F.companyId?'selected':''}>${e(x.name)}</option>`).join('')}</select></label>
 <label>Date<input type=date ${P('date')} value="${F.date}"></label>
 ${F.type!='inv'?`<label>Against invoice<select ${P('ref')} data-r><option value="">Select…</option>${inv.map(d=>`<option value="${d.id}" ${d.id==F.ref?'selected':''}>${d.no} – ${e(d.name)}</option>`).join('')}</select></label>`:''}
