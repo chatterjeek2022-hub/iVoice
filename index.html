@@ -70,6 +70,13 @@ function chk(F){const iv=S.ds.find(d=>d.id==F.ref);if(F.type!='cn'||!iv)return{e
  const errs=[],cur={};let tot=0;
  F.items.forEach(x=>{const v=r2((+x.q||0)*(+x.r||0));tot+=v;if(x.ix!=null)cur[x.ix]=(cur[x.ix]||0)+v});
  Object.keys(cur).forEach(ix=>{const o=iv.items[ix];if(!o)return;const lim=r2((+o.q||0)*(+o.r||0)-(used[ix]||0));if(cur[ix]>lim+0.005)errs.push('Item '+(+ix+1)+' ('+o.n+'): credit of '+N(cur[ix])+' exceeds the remaining '+N(Math.max(lim,0))+' of that item in the invoice.')});
+ const ret=F.reason=='Sales return',uq={},rates=[...new Set(iv.items.map(i=>+i.g||0))];
+ prev.forEach(d=>{if(d.reason=='Sales return')d.items.forEach(i=>{if(i.ix!=null)uq[i.ix]=(uq[i.ix]||0)+(+i.q||0)})});
+ F.items.forEach((x,k)=>{if(!x.n&&!+x.q)return;const o=x.ix!=null?iv.items[x.ix]:null,lb='Item '+(k+1)+(x.n?' ('+x.n+')':'');
+  if(!o){if(ret)errs.push(lb+': a sales-return credit note can include only items from the original invoice.');else if(F.fin!='1'&&!rates.includes(+x.g||0))errs.push(lb+': GST rate must be one of the invoice rates ('+rates.join('%, ')+'%).');return}
+  if(ret){const rm=(+o.q||0)-(uq[x.ix]||0);if((+x.q||0)>rm+1e-9)errs.push(lb+': quantity '+x.q+' exceeds the quantity still returnable ('+Math.max(rm,0)+' of '+o.q+' invoiced).');if(Math.abs((+x.r||0)-(+o.r||0))>0.005)errs.push(lb+': a return must be at the invoice rate ('+N(o.r)+').')}
+  else{if((+x.q||0)>(+o.q||0))errs.push(lb+': quantity cannot exceed the invoiced quantity ('+o.q+'). For a lump-sum discount add a separate line instead.');if((+x.r||0)>(+o.r||0)+0.005)errs.push(lb+': rate cannot exceed the invoice rate ('+N(o.r)+'). For a lump-sum discount add a separate line instead.')}
+  if(F.fin!='1'&&(+x.g||0)!=(+o.g||0))errs.push(lb+': GST rate must stay at the invoice rate ('+(+o.g||0)+'%).')});
  const rem=r2(iv.tx-tu);if(tot>rem+0.005)errs.push('Total credit '+N(tot)+' exceeds the remaining invoice value '+N(Math.max(rem,0))+' (invoice '+N(iv.tx)+', earlier credit notes '+N(tu)+').');
  return{errs,info:'Invoice taxable value '+N(iv.tx)+' · earlier credit notes '+N(tu)+' · remaining '+N(Math.max(rem,0))}}
 function warns(F,co){const w=[],g=gst0(F),ep=epos(F),gs=g.slice(0,2),sh=F.ship||{},sg=(sh.g||'').trim().toUpperCase();
