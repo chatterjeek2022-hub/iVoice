@@ -40,7 +40,7 @@ input[type=number]{text-align:right}td.nw{white-space:nowrap}td.nw input{width:c
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,updateDoc,deleteDoc,getDocs,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // ===== PASTE YOUR FIREBASE WEB CONFIG HERE =====
 const cfg={apiKey:"AIzaSyBl4c7ec8G_rxd9TMOFAiQRy0aA4XWUrpU",authDomain:"ivoice-invoice-generation.firebaseapp.com",projectId:"ivoice-invoice-generation",storageBucket:"ivoice-invoice-generation.firebasestorage.app",messagingSenderId:"742146013348",appId:"1:742146013348:web:df2d303338f3e4b2b60e31"};
@@ -54,6 +54,10 @@ const TL={inv:'Tax Invoice',cn:'Credit Note',dn:'Debit Note'},PRE={inv:'INV',cn:
 const $=s=>document.querySelector(s),e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const N=n=>(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),r2=n=>Math.round((n+Number.EPSILON)*100)/100;
 const dt=d=>d.split('-').reverse().join('/'),posN=p=>ST.find(s=>s.slice(0,2)==p)||p;
+function words(n,intl,cur){n=r2(n);const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],t=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+ const b=x=>x<20?a[x]:t[Math.floor(x/10)]+(x%10?' '+a[x%10]:''),hn=x=>(x>=100?a[Math.floor(x/100)]+' Hundred'+(x%100?' ':''):'')+(x%100?b(x%100):'');
+ const f=x=>{if(!x)return 'Zero';const g=intl?[[1e9,'Billion'],[1e6,'Million'],[1e3,'Thousand']]:[[1e7,'Crore'],[1e5,'Lakh'],[1e3,'Thousand']];let s='';for(const[v,nm]of g){if(x>=v){s+=f(Math.floor(x/v))+' '+nm+' ';x%=v}}if(x)s+=hn(x);return s.trim()};
+ const r=Math.floor(n),p=Math.round((n-r)*100);return (cur||'Rupees')+' '+f(r)+(p?(intl?' and '+p+'/100':' and '+f(p)+' Paise'):'')+' Only'}
 const fyOf=d=>{const[y,m]=d.split('-').map(Number),s=m>=4?y:y-1;return s+'-'+String(s+1).slice(2)};
 const set=(i,v)=>{const x=document.getElementById(i);if(x)x.textContent=v};
 const D=(...p)=>doc(db,'users',S.u.uid,...p);
@@ -65,20 +69,21 @@ const CH="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 function gstinBad(g){if(!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g))return 'format';let s=0;for(let i=0;i<14;i++){const v=CH.indexOf(g[i])*(i%2?2:1);s+=Math.floor(v/36)+v%36}return CH[(36-s%36)%36]==g[14]?'':'check digit'}
 function calc(items,pos,ss,z){const intra=pos==ss;let tx=0,gst=0;const rows=items.map(i=>{const t=r2((+i.q||0)*(+i.r||0)),g=z?0:r2(t*(+i.g||0)/100),hf=r2(g/2);tx+=t;gst+=g;return intra?{t,c:hf,s:r2(g-hf),i:0,g}:{t,c:0,s:0,i:g,g}});return{rows,tx:r2(tx),gst:r2(gst),tot:r2(tx+gst),intra}}
 function chk(F){const iv=S.ds.find(d=>d.id==F.ref);if(F.type!='cn'||!iv)return{errs:[],info:''};
- const prev=S.ds.filter(d=>d.type=='cn'&&d.ref==F.ref&&d.status=='active'),used={},tu=r2(prev.reduce((a,d)=>a+(+d.tx||0),0));
+ const dns=S.ds.filter(d=>d.type=='dn'&&d.ref==F.ref&&d.status=='active'),dnT=r2(dns.reduce((a,d)=>a+(+d.tx||0),0)),dr=dns.flatMap(d=>d.items.map(i=>+i.g||0)),prev=S.ds.filter(d=>d.type=='cn'&&d.ref==F.ref&&d.status=='active'),used={},tu=r2(prev.reduce((a,d)=>a+(+d.tx||0),0));
  prev.forEach(d=>d.items.forEach(i=>{if(i.ix!=null)used[i.ix]=(used[i.ix]||0)+r2((+i.q||0)*(+i.r||0))}));
  const errs=[],cur={};let tot=0;
  F.items.forEach(x=>{const v=r2((+x.q||0)*(+x.r||0));tot+=v;if(x.ix!=null)cur[x.ix]=(cur[x.ix]||0)+v});
- Object.keys(cur).forEach(ix=>{const o=iv.items[ix];if(!o)return;const lim=r2((+o.q||0)*(+o.r||0)-(used[ix]||0));if(cur[ix]>lim+0.005)errs.push('Item '+(+ix+1)+' ('+o.n+'): credit of '+N(cur[ix])+' exceeds the remaining '+N(Math.max(lim,0))+' of that item in the invoice.')});
- const ret=F.reason=='Sales return',uq={},rates=[...new Set(iv.items.map(i=>+i.g||0))];
+ Object.keys(cur).forEach(ix=>{const o=iv.items[ix];if(!o)return;const lim=r2((+o.q||0)*(+o.r||0)-(used[ix]||0)+dnT);if(cur[ix]>lim+0.005)errs.push('Item '+(+ix+1)+' ('+o.n+'): credit of '+N(cur[ix])+' exceeds the remaining '+N(Math.max(lim,0))+' of that item in the invoice.')});
+ const ret=F.reason=='Sales return',uq={},rates=[...new Set([...iv.items.map(i=>+i.g||0),...dr])];
  prev.forEach(d=>{if(d.reason=='Sales return')d.items.forEach(i=>{if(i.ix!=null)uq[i.ix]=(uq[i.ix]||0)+(+i.q||0)})});
  F.items.forEach((x,k)=>{if(!x.n&&!+x.q)return;const o=x.ix!=null?iv.items[x.ix]:null,lb='Item '+(k+1)+(x.n?' ('+x.n+')':'');
   if(!o){if(ret)errs.push(lb+': a sales-return credit note can include only items from the original invoice.');else if(F.fin!='1'&&!rates.includes(+x.g||0))errs.push(lb+': GST rate must be one of the invoice rates ('+rates.join('%, ')+'%).');return}
-  if(ret){const rm=(+o.q||0)-(uq[x.ix]||0);if((+x.q||0)>rm+1e-9)errs.push(lb+': quantity '+x.q+' exceeds the quantity still returnable ('+Math.max(rm,0)+' of '+o.q+' invoiced).');if(Math.abs((+x.r||0)-(+o.r||0))>0.005)errs.push(lb+': a return must be at the invoice rate ('+N(o.r)+').')}
-  else{if((+x.q||0)>(+o.q||0))errs.push(lb+': quantity cannot exceed the invoiced quantity ('+o.q+'). For a lump-sum discount add a separate line instead.');if((+x.r||0)>(+o.r||0)+0.005)errs.push(lb+': rate cannot exceed the invoice rate ('+N(o.r)+'). For a lump-sum discount add a separate line instead.')}
-  if(F.fin!='1'&&(+x.g||0)!=(+o.g||0))errs.push(lb+': GST rate must stay at the invoice rate ('+(+o.g||0)+'%).')});
- const rem=r2(iv.tx-tu);if(tot>rem+0.005)errs.push('Total credit '+N(tot)+' exceeds the remaining invoice value '+N(Math.max(rem,0))+' (invoice '+N(iv.tx)+', earlier credit notes '+N(tu)+').');
- return{errs,info:'Invoice taxable value '+N(iv.tx)+' · earlier credit notes '+N(tu)+' · remaining '+N(Math.max(rem,0))}}
+  const mx=((+o.q||0)*(+o.r||0)+dnT)/((+o.q)||1);
+  if(ret){const rm=(+o.q||0)-(uq[x.ix]||0);if((+x.q||0)>rm+1e-9)errs.push(lb+': quantity '+x.q+' exceeds the quantity still returnable ('+Math.max(rm,0)+' of '+o.q+' invoiced).');if(dnT>0?(+x.r||0)<(+o.r||0)-0.005:Math.abs((+x.r||0)-(+o.r||0))>0.005)errs.push(lb+(dnT>0?': a return cannot be at a rate lower than the invoice rate (':': a return must be at the invoice rate (')+N(o.r)+').');if(dnT>0&&(+x.r||0)>mx+0.005)errs.push(lb+': return rate cannot exceed the revised rate ('+N(r2(mx))+' = invoice rate plus the debit-note increase).')}
+  else{if((+x.q||0)>(+o.q||0))errs.push(lb+': quantity cannot exceed the invoiced quantity ('+o.q+'). For a lump-sum discount add a separate line instead.');if((+x.r||0)>mx+0.005)errs.push(lb+': rate cannot exceed the invoice rate'+(dnT>0?' plus the debit-note increase':'')+' ('+N(r2(mx))+'). For a lump-sum discount add a separate line instead.')}
+  if(F.fin!='1'&&![+o.g||0,...dr].includes(+x.g||0))errs.push(lb+': GST rate must stay at the invoice rate ('+(+o.g||0)+'%)'+(dr.length?' or the rate corrected by a debit note ('+[...new Set(dr)].join('%, ')+'%).':'.'))});
+ const rem=r2(iv.tx+dnT-tu);if(tot>rem+0.005)errs.push('Total credit '+N(tot)+' exceeds the remaining value '+N(Math.max(rem,0))+' (invoice '+N(iv.tx)+(dnT?' + debit notes '+N(dnT):'')+' − earlier credit notes '+N(tu)+').');
+ return{errs,info:'Invoice taxable value '+N(iv.tx)+(dnT?' · debit notes +'+N(dnT):'')+' · earlier credit notes '+N(tu)+' · remaining '+N(Math.max(rem,0))}}
 function warns(F,co){const w=[],g=gst0(F),ep=epos(F),gs=g.slice(0,2),sh=F.ship||{},sg=(sh.g||'').trim().toUpperCase();
  if(F.exp){if(!(F.buyer.country||'').trim())w.push("Enter the buyer's country.");if(!(+F.fx>0))w.push('Enter the exchange rate (INR per 1 '+F.cur+').');if(F.lutOn=='1'&&!(F.lut||'').trim())w.push('Enter the LUT number and date (or choose "With payment of IGST").')}
  if(F.b2b){if(!g)w.push('Enter the buyer GSTIN.');else{const bad=gstinBad(g);if(bad)w.push('Buyer GSTIN looks invalid ('+bad+').');
@@ -137,32 +142,73 @@ A.clearTest=async()=>{const t=S.ds.filter(d=>d.test);if(!t.length||!confirm('Per
  try{const ks=new Set(t.map(d=>`${d.companyId}_${d.type}_${d.fy}`));for(const d of t)await deleteDoc(D('docs',d.id));for(const k of ks)await deleteDoc(D('counters',k));alert('Test data cleared')}catch(x){alert(x.message)}};
 A.newCo=()=>{S.C={id:crypto.randomUUID().slice(0,8),name:'',address:'',gstin:'',logo:'',test:false};A.go('co')};
 A.editCo=id=>{S.C={...S.co.find(x=>x.id==id)};A.go('co')};
-A.saveCo=async()=>{const C=S.C;if(!C.name)return alert('Enter company name');await setDoc(D('companies',C.id),{name:C.name,address:C.address,gstin:C.gstin,logo:C.logo||'',test:!!C.test});A.go('cos')};
-A.logo=f=>{if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,240/im.width),cv=document.createElement('canvas');cv.width=im.width*s;cv.height=im.height*s;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);S.C.logo=cv.toDataURL('image/png');render()};im.src=r.result};r.readAsDataURL(f)};
+A.saveCo=async()=>{const C=S.C;if(!C.name)return alert('Enter company name');const old=S.co.find(x=>x.id==C.id),td=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+ try{if(old)for(const f of['logo','stamp'])if((old[f]||'')!==(C[f]||''))await setDoc(D('imgs',f+'_'+Date.now()),{c:C.id,f,img:old[f]||'',until:td});
+  await setDoc(D('companies',C.id),{name:C.name,address:C.address,gstin:C.gstin,logo:C.logo||'',stamp:C.stamp||'',contact:C.contact||'',test:!!C.test});A.go('cos')}catch(x){alert('Could not save: '+x.message)}};
+A.img=(f,k)=>{if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const go=m=>{const s=Math.min(1,m/im.width),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.width*s));cv.height=Math.max(1,Math.round(im.height*s));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const u=cv.toDataURL('image/png');if(u.length>450000&&m>80)return go(m*.7);S.C[k]=u;render()};go(k=='stamp'?320:240)};im.src=r.result};r.readAsDataURL(f)};
+A.rm=k=>{S.C[k]='';render()};
 
-A.pdf=id=>{const d=S.ds.find(x=>x.id==id),co=S.co.find(x=>x.id==d.companyId)||{name:d.companyName},ss=d.ss||'19',c=calc(d.items,d.pos,ss,d.exp&&d.lutOn||d.fin),P=new jspdf.jsPDF(),W=210,b=d.buyer,sy=d.exp?d.cur:'Rs.',M=n=>sy+' '+N(n),H=(t,r)=>r?{content:t,styles:{halign:'right'}}:t,R=t=>({content:String(t),styles:{halign:'right'}}),ir=n=>'Rs. '+N(r2(n*(d.fx||0)));
- if(co.logo){const p=P.getImageProperties(co.logo),s=Math.min(24/p.width,24/p.height);P.addImage(co.logo,'PNG',14,10,p.width*s,p.height*s)}
- P.setFont('helvetica','bold').setFontSize(15).text(co.name,42,16);
- P.setFont('helvetica','normal').setFontSize(9).text(P.splitTextToSize(co.address||'',W-56),42,22);P.text('GSTIN: '+(co.gstin||'-'),42,35);P.line(14,39,196,39);
- P.setFont('helvetica','bold').setFontSize(13).text(d.fin?'FINANCIAL (COMMERCIAL) CREDIT NOTE':d.exp&&d.type=='inv'?'EXPORT INVOICE':TL[d.type].toUpperCase(),W/2,47,{align:'center'});
- const sh=d.ship||{},L=['No: '+d.no,'Date: '+dt(d.date)];if(d.refNo)L.push('Against Invoice: '+d.refNo+(d.refDate?' dated '+dt(d.refDate):''));if(d.reason)L.push(...P.splitTextToSize('Reason: '+d.reason+(d.rem?' ('+d.rem+')':''),88));L.push('Supply of: '+(d.sup=='S'?'Services':'Goods'));
- if(sh.n){L.push('',d.dir=='T'?'Ship to (bill-to/ship-to supply):':'Ship to:',sh.n);if(sh.g)L.push('GSTIN: '+sh.g);if(sh.a)L.push(...P.splitTextToSize(sh.a,85));if(sh.s)L.push('State: '+posN(sh.s))}
- const bl=d.exp?['Buyer: '+b.name,'Country: '+(b.country||'')]:d.b2b?['Buyer: '+(b.trade||''),'Legal name: '+(b.legal||''),'GSTIN: '+b.gstin]:['Buyer: '+b.name];
- const Rr=[...bl,...P.splitTextToSize('Address: '+(b.addr||''),90),'Place of supply: '+posN(d.pos)];
- P.setFont('helvetica','normal').setFontSize(9).text(L,14,55);P.text(Rr,110,55);
- const y0=Math.max(90,55+3.9*Math.max(L.length,Rr.length)+4),st={fontSize:8,lineColor:[205,200,225],lineWidth:.2,cellPadding:2},hs={fillColor:[42,23,104],textColor:255};
- P.autoTable({startY:y0,theme:'grid',head:[['#','Item','Category','HSN/SAC','Unit',H('Qty',1),H('Rate',1),H('Taxable',1)]],body:d.items.map((i,k)=>[k+1,i.n+(i.d?'\n'+i.d:''),i.c||'',i.h||'',i.u||'',R(i.q),R(M(i.r)),R(M(c.rows[k].t))]),styles:st,headStyles:hs});
+A.pdf=async id=>{const d=S.ds.find(x=>x.id==id),co=S.co.find(x=>x.id==d.companyId)||{name:d.companyName},ss=d.ss||'19',z=d.exp&&d.lutOn||d.fin,c=calc(d.items,d.pos,ss,z),P=new jspdf.jsPDF(),W=210,HT=297,X0=14,X1=196,b=d.buyer,sy=d.exp?d.cur:'Rs.',M=n=>sy+' '+N(n),ir=n=>'Rs. '+N(r2(n*(d.fx||0))),sh=d.ship||{};
+ let lg=co.logo||'',sp=co.stamp||'';
+ try{const s=await getDocs(collection(db,'users',S.u.uid,'imgs')),pick=(f,cur)=>{let bt=null;s.docs.forEach(x=>{const v=x.data();if(v.c==d.companyId&&v.f==f&&v.until>d.date&&(!bt||v.until<bt.until))bt=v});return bt?bt.img:cur};lg=pick('logo',lg);sp=pick('stamp',sp)}catch(x){}
+ const NAVY=[27,37,75],GR=[190,196,210],LT=[226,230,240],H=(t,r)=>r?{content:t,styles:{halign:'right'}}:t,R=t=>({content:String(t),styles:{halign:'right'}});
+ const title=d.fin?'FINANCIAL CREDIT NOTE':d.exp&&d.type=='inv'?'EXPORT INVOICE':TL[d.type].toUpperCase(),tl2=d.type=='inv'?'INVOICE':d.type=='cn'?'CREDIT NOTE':'DEBIT NOTE';
+ const fit=(img,mw,mh)=>{const p=P.getImageProperties(img),s=Math.min(mw/p.width,mh/p.height);return[p.width*s,p.height*s]};
+ const dtl=s=>new Date(s+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+ let y=14;
+ if(lg){const[w,hh]=fit(lg,44,20);P.addImage(lg,'PNG',X0,y,w,hh);y+=hh+2}
+ P.setFont('times','bold').setFontSize(21).setTextColor(...NAVY).text(title,X1,24,{align:'right'});
+ P.setFont('helvetica','bold').setFontSize(13).setTextColor(...NAVY).text(String(co.name||'').toUpperCase(),X0,y+5);y+=5;
+ P.setFont('helvetica','normal').setFontSize(9).setTextColor(30,30,30);
+ const cl=[...P.splitTextToSize(co.address||'',80),'GSTIN: '+(co.gstin||'-')];if(co.contact)cl.push(...P.splitTextToSize(co.contact,80));
+ P.text(cl,X0,y+5);y+=5+cl.length*4+3;
+ const lab={inv:'Invoice No',cn:'Credit Note No',dn:'Debit Note No'}[d.type],pr=[[lab,d.no],['Date',dtl(d.date)]];
+ if(d.refNo)pr.push(['Original Invoice',d.refNo+(d.refDate?' (Dated: '+dt(d.refDate)+')':'')]);
+ if(d.reason)pr.push(['Reason for Issue',d.reason+(d.rem?' – '+d.rem:'')]);
+ pr.push(['Supply Type',d.sup=='S'?'Services':'Goods'],['Place of Supply',posN(d.pos)]);
+ if(d.exp)pr.push(['Currency',d.cur],['Exchange Rate','1 '+d.cur+' = Rs. '+d.fx]);
+ P.setFontSize(8.5);
+ for(let i=0;i<pr.length;i+=2){const cs=[pr[i],pr[i+1]],ls=cs.map(p=>p?P.splitTextToSize('•  '+p[0]+': '+p[1],82):['']),hh=Math.max(...ls.map(l=>l.length))*3.8+3.2;
+  if(y+hh>280){P.addPage();y=16}
+  cs.forEach((p,k)=>{if(!p)return;const x=k?107:X0;P.setDrawColor(...GR).setLineWidth(.3).roundedRect(x,y,89,hh,1.5,1.5,'S');P.setFont('helvetica','normal').setFontSize(8.5).setTextColor(25,25,25).text(ls[k],x+3,y+5.2)});y+=hh+2}
+ y+=1.5;
+ const colH=a=>a.reduce((s,l)=>s+(l.h?5:l.n?5.8:4.3),0),panel=cols=>{const hh=Math.max(...cols.map(colH))+5;if(y+hh>272){P.addPage();y=16}
+  P.setDrawColor(...GR).setLineWidth(.3).roundedRect(X0,y,182,hh,1.5,1.5,'S');P.setFillColor(...NAVY).rect(X0,y,1.6,hh,'F');
+  cols.forEach((col,k)=>{let yy=y+5.5;const x=X0+6+k*90;if(k)P.setDrawColor(...GR).line(x-4,y+3,x-4,y+hh-3);col.forEach(l=>{if(l.h){P.setFont('helvetica','bold').setFontSize(8).setTextColor(...NAVY).text(l.h,x,yy);yy+=5}else if(l.n){P.setFont('helvetica','bold').setFontSize(11).setTextColor(20,20,20).text(l.n,x,yy);yy+=5.8}else{P.setFont('helvetica','normal').setFontSize(9).setTextColor(40,40,40).text(l.t,x,yy);yy+=4.3}})});y+=hh+4};
+ const tx=(s,w)=>P.setFont('helvetica','normal').setFontSize(9)&&P.splitTextToSize(s,w).map(t=>({t}));
+ const bh=d.type=='cn'?'CREDIT TO (BUYER)':d.type=='dn'?'DEBIT TO (BUYER)':'BILLED TO (BUYER)';
+ const bl=d.exp?[{n:b.name},{t:'Country: '+(b.country||'')}]:d.b2b?[{n:b.trade||b.legal||''},{t:'Legal Name: '+(b.legal||'')},{t:'GSTIN: '+b.gstin}]:[{n:b.name}];
+ panel([[{h:'ISSUED BY (SUPPLIER)'},{n:co.name||''},...tx(co.address||'',80),{t:'GSTIN: '+(co.gstin||'-')}],[{h:bh},...bl,...tx('Address: '+(b.addr||''),80),]]);
+ if(sh.n)panel([[{h:d.dir=='T'?'SHIP TO (BILL-TO / SHIP-TO SUPPLY)':'SHIP TO'},{n:sh.n},...(sh.g?[{t:'GSTIN: '+sh.g}]:[]),...tx(sh.a||'',170),...(sh.s?[{t:'State: '+posN(sh.s)}]:[])]]);
+ const hd={fillColor:LT,textColor:NAVY,fontStyle:'bold',lineColor:[120,128,150],lineWidth:.3},bd={lineColor:GR,lineWidth:.2,textColor:[30,30,30]},mg={top:16,bottom:18,left:X0,right:W-X1};
+ const det=i=>[i.d?'Description: '+i.d:'',i.c?'Category: '+i.c:''].filter(Boolean).join(' · ');
+ P.autoTable({startY:y,theme:'grid',margin:mg,head:[['#','ITEM & DESCRIPTION','HSN/SAC','UNIT','QTY',H('UNIT RATE',1),H('TAXABLE AMOUNT',1)]],body:d.items.map((i,k)=>[k+1,i.n+(det(i)?'\n'+det(i):''),i.h||'—',i.u||'—',R(i.q),R(M(i.r)),R(M(c.rows[k].t))]),styles:{fontSize:8.5,cellPadding:1.7},headStyles:hd,bodyStyles:bd,columnStyles:{0:{cellWidth:8},2:{cellWidth:22},3:{cellWidth:14},4:{cellWidth:16}}});
  const tc=c.intra?[['CGST','c'],[sl(ss),'s']]:[['IGST','i']];
- P.autoTable({startY:P.lastAutoTable.finalY+6,theme:'grid',head:[['Item','HSN/SAC',H('Taxable',1),H('GST %',1),...tc.map(x=>H(x[0],1)),H('Total',1)]],body:d.items.map((i,k)=>{const r=c.rows[k];return[i.n,i.h||'',R(M(r.t)),R((d.exp&&d.lutOn||d.fin?0:(i.g||0))+'%'),...tc.map(x=>R(M(r[x[1]]))),R(M(r.t+r.g))]}),styles:st,headStyles:hs});
- let y=P.lastAutoTable.finalY+8;if(y>235){P.addPage();y=20}
- const stm=d.fin?'Financial / commercial credit note. Not a credit note under section 34 of the CGST Act; no adjustment of GST.':d.exp?(d.lutOn?'SUPPLY MEANT FOR EXPORT UNDER LUT/BOND WITHOUT PAYMENT OF INTEGRATED TAX'+(d.lut?'\nLUT: '+d.lut:''):'SUPPLY MEANT FOR EXPORT ON PAYMENT OF INTEGRATED TAX')+(d.sb?'\nPort code / Shipping bill: '+d.sb:''):(c.intra?'Intra-State supply: CGST + '+sl(ss):'Inter-State supply: IGST');
- P.setFont('helvetica','bold').setFontSize(8).text(P.splitTextToSize(stm,88),14,y);
- P.setFont('helvetica','normal').setFontSize(10).text(`Total Taxable Value: ${M(c.tx)}\nTotal GST: ${M(c.gst)}`,196,y,{align:'right'});
- P.setFont('helvetica','bold').setFontSize(12).text(`Total ${d.type=='inv'?'Invoice':TL[d.type]} Value: ${M(c.tot)}`,196,y+14,{align:'right'});
- let y2=y+30;if(d.exp){P.setFont('helvetica','normal').setFontSize(9).text([`Exchange rate: 1 ${d.cur} = Rs. ${d.fx}`,`Taxable value (INR): ${ir(c.tx)}`,`IGST (INR): ${ir(c.gst)}`,`Total (INR): ${ir(c.tot)}`],196,y+22,{align:'right'});y2=y+50}
- P.setFont('helvetica','normal').setFontSize(9).text('For '+co.name,196,y2,{align:'right'});
- if(d.test)P.setTextColor(245,158,11).setFontSize(54).text('TEST - NOT VALID',W/2,105,{angle:35,align:'center'});
- if(d.status=='cancelled'){P.setTextColor(210,0,0).setFontSize(60).text('CANCELLED',W/2,190,{angle:35,align:'center'});P.setFontSize(9).text('Cancelled: '+d.cancelReason,14,285)}
+ P.autoTable({startY:P.lastAutoTable.finalY+6,theme:'grid',margin:mg,head:[['ITEM SUMMARY','HSN/SAC',H('TAXABLE VALUE',1),H('GST RATE',1),...tc.map(x=>H(x[0],1)),H('TOTAL VALUE',1)]],body:d.items.map((i,k)=>{const r=c.rows[k];return[i.n,i.h||'—',R(M(r.t)),R((z?0:(i.g||0))+'%'),...tc.map(x=>R(M(r[x[1]]))),R(M(r.t+r.g))]}),styles:{fontSize:8.5,cellPadding:1.7},headStyles:hd,bodyStyles:bd});
+ y=P.lastAutoTable.finalY+5;
+ const sm=k=>r2(c.rows.reduce((a,r)=>a+r[k],0)),rows=[['Total Taxable Value',M(c.tx)],...tc.map(x=>['Total '+x[0],M(sm(x[1]))])],rh=5.4,bx=105,bw=91;
+ const ex=d.exp?[['Taxable Value (INR)',ir(c.tx)],['IGST (INR)',ir(c.gst)],['Total (INR)',ir(c.tot)]]:[];
+ P.setFont('helvetica','bold').setFontSize(8.5);const wd=P.splitTextToSize('Amount in Words: '+(d.exp?words(c.tot,1,d.cur):words(c.tot)),bw-8);
+ const bh2=rows.length*rh+4+9.5+ex.length*5+wd.length*3.8+5;if(y+bh2>262){P.addPage();y=16}
+ P.setDrawColor(90,90,90).setLineWidth(.4).setFillColor(246,247,250).roundedRect(bx,y,bw,bh2,2,2,'FD');
+ let yy=y+6.5;rows.forEach(r=>{P.setFont('helvetica','normal').setFontSize(9.5).setTextColor(30,30,30).text(r[0],bx+4,yy);P.setFont('helvetica','bold').text(r[1],bx+bw-4,yy,{align:'right'});yy+=rh});
+ P.setFillColor(...NAVY).rect(bx+.4,yy-4,bw-.8,9,'F');P.setFont('helvetica','bold').setFontSize(8.5).setTextColor(255,255,255).text('TOTAL '+tl2+' VALUE',bx+4,yy+1.6);P.setFontSize(9.5).text(M(c.tot),bx+bw-4,yy+1.6,{align:'right'});yy+=10;
+ ex.forEach(r=>{P.setFont('helvetica','normal').setFontSize(8.5).setTextColor(30,30,30).text(r[0],bx+4,yy);P.setFont('helvetica','bold').text(r[1],bx+bw-4,yy,{align:'right'});yy+=5});
+ P.setFont('helvetica','bold').setFontSize(8.5).setTextColor(30,30,30).text(wd,bx+4,yy+1.5);
+ y+=bh2+6;if(y>250){P.addPage();y=16}
+ const stm=(d.fin?'Financial / commercial credit note. Not a credit note under section 34 of the CGST Act; no adjustment of GST.':d.exp?(d.lutOn?'SUPPLY MEANT FOR EXPORT UNDER LUT/BOND WITHOUT PAYMENT OF INTEGRATED TAX'+(d.lut?'\nLUT: '+d.lut:''):'SUPPLY MEANT FOR EXPORT ON PAYMENT OF INTEGRATED TAX')+(d.sb?'\nPort code / Shipping bill: '+d.sb:''):(c.intra?'Intra-State supply: CGST + '+sl(ss):'Inter-State supply: IGST'))+(d.status=='cancelled'?'\nCANCELLED – '+d.cancelReason:'');
+ P.setDrawColor(...GR).setLineWidth(.3).line(X0,y,X1,y);
+ P.setFont('helvetica','bold').setFontSize(10).setTextColor(...NAVY).text('Statutory Declaration / Note:',X0,y+6);
+ P.setFont('helvetica','normal').setFontSize(8.5).setTextColor(60,60,60).text(P.splitTextToSize(stm,100),X0,y+11.5);
+ P.setFont('helvetica','bold').setFontSize(10).setTextColor(...NAVY).text('For '+(co.name||''),X1,y+6,{align:'right'});
+ if(sp){const[w,hh]=fit(sp,56,24);P.addImage(sp,'PNG',X1-w,y+8,w,hh)}
+ P.setDrawColor(150,155,170).line(X1-62,y+34,X1,y+34);P.setFont('helvetica','normal').setFontSize(9).setTextColor(70,70,70).text('Authorized Signatory',X1,y+39,{align:'right'});
+ const wm=(t,fs,ang,col,op)=>{P.setFont('helvetica','bold').setFontSize(fs);const tw=P.getTextWidth(t),th=ang*Math.PI/180,ch=fs*0.3528*0.35;P.setGState(new P.GState({opacity:op}));P.setTextColor(...col);P.text(t,105-tw/2*Math.cos(th)+ch*Math.sin(th),148.5+tw/2*Math.sin(th)+ch*Math.cos(th),{angle:ang});P.setGState(new P.GState({opacity:1}))};
+ const np=P.getNumberOfPages();
+ for(let p=1;p<=np;p++){P.setPage(p);P.setDrawColor(...NAVY).setLineWidth(.9).rect(6,6,W-12,HT-12);P.setLineWidth(.25).rect(7.6,7.6,W-15.2,HT-15.2);
+  if(np>1)P.setFont('helvetica','normal').setFontSize(8).setTextColor(110,110,110).text('Page '+p+' of '+np,W/2,HT-10.5,{align:'center'});
+  if(d.test)wm('TEST DOCUMENT - NOT VALID',36,52,[90,90,90],.13);
+  if(d.status=='cancelled')wm('CANCELLED',70,-52,[200,0,0],.15)}
  P.save(d.no.replace(/\//g,'-')+'.pdf')};
 
 function upd(){const F=S.F,co=S.co.find(x=>x.id==F.companyId),ep=epos(F),ss=ssOf(co),lut=isLut(F),c=calc(F.items,ep,ss,zero(F)),sy=F.exp?F.cur:'₹',m=n=>sy+' '+N(n);
@@ -178,7 +224,11 @@ function listH(){const l=S.ds.filter(d=>S.fl=='all'||d.type==S.fl);
  return `<div class=g><label>Show<select onchange="A.fl(this.value)">${[['all','All'],['inv','Invoices'],['cn','Credit Notes'],['dn','Debit Notes']].map(([v,t])=>`<option value=${v} ${S.fl==v?'selected':''}>${t}</option>`).join('')}</select></label></div>`+
  (l.map(d=>`<div class=c><div class=m><b>${d.no}</b> <span class="bd ${d.type}">${TL[d.type]}</span>${d.test?' <span class="bd dn">TEST</span>':''}${d.exp?' <span class="bd inv">EXPORT</span>':''}<br><small>${dt(d.date)} · ${e(d.companyName)} · ${e(d.name)}${d.refNo?' · vs '+d.refNo:''}</small>${d.status=='cancelled'?`<br><span class=x>Cancelled: ${e(d.cancelReason)}</span>`:''}</div><b>${d.exp?d.cur+' ':'₹'}${N(d.tot)}</b><button class=s onclick="A.pdf('${d.id}')">PDF</button>${d.status=='active'?`<button class=d onclick="A.cancel('${d.id}')">Cancel</button>`:''}</div>`).join('')||'<p>No documents yet.</p>')}
 function cosH(){return `<button onclick="A.newCo()">+ Add company</button>${S.ds.some(d=>d.test)?` <button class=d onclick="A.clearTest()">Clear test data (${S.ds.filter(d=>d.test).length})</button>`:''}<br><br>`+S.co.map(x=>`<div class=c>${x.logo?`<img class=lg src="${x.logo}">`:''}<div class=m><b>${e(x.name)}</b>${x.test?' <span class="bd dn">TEST</span>':''}<br><small>${e(x.gstin)}</small></div><button class=s onclick="A.editCo('${x.id}')">Edit</button></div>`).join('')}
-function coH(){const C=S.C,P=k=>`data-p="C:${k}"`;return `<h3>Company</h3><div class=g><label>Company name<input ${P('name')} value="${e(C.name)}"></label><label>GSTIN<input ${P('gstin')} value="${e(C.gstin)}"></label><label>Address<textarea rows=3 ${P('address')}>${e(C.address)}</textarea></label>${S.co.find(x=>x.id==C.id)?`<label>Type<input disabled value="${C.test?'Test company':'Real company'}"></label>`:`<label>Company type<select onchange="A.tst(this.value=='1')"><option value=0>Real company</option><option value=1 ${C.test?'selected':''}>Test company (TEST numbers, watermarked PDF)</option></select></label>`}<label>Logo (png/jpg)<input type=file accept="image/*" onchange="A.logo(this.files[0])"></label></div>${C.logo?`<img class=lg src="${C.logo}"><br><br>`:''}<button onclick="A.saveCo()">Save company</button>`}
+function coH(){const C=S.C,P=k=>`data-p="C:${k}"`;return `<h3>Company</h3><div class=g><label>Company name<input ${P('name')} value="${e(C.name)}"></label><label>GSTIN<input ${P('gstin')} value="${e(C.gstin)}"></label><label>Address<textarea rows=3 ${P('address')}>${e(C.address)}</textarea></label><label>Email / phone / web (optional, printed under the address)<input ${P('contact')} value="${e(C.contact)}"></label>
+${S.co.find(x=>x.id==C.id)?`<label>Type<input disabled value="${C.test?'Test company':'Real company'}"></label>`:`<label>Company type<select onchange="A.tst(this.value=='1')"><option value=0>Real company</option><option value=1 ${C.test?'selected':''}>Test company (TEST numbers, watermarked PDF)</option></select></label>`}</div>
+<div class=g><div><label>Logo (png/jpg) – printed top-left of every document<input type=file accept="image/*" onchange="A.img(this.files[0],'logo')"></label>${C.logo?`<p><img class=lg src="${C.logo}"> <button class=s onclick="A.rm('logo')">Remove</button></p>`:''}</div>
+<div><label>Stamp &amp; signature (png, ideally transparent) – printed above “Authorized Signatory”<input type=file accept="image/*" onchange="A.img(this.files[0],'stamp')"></label>${C.stamp?`<p><img class=lg src="${C.stamp}"> <button class=s onclick="A.rm('stamp')">Remove</button></p>`:''}</div></div>
+<p><small>Logo and stamp are saved once with the company and added to the PDF only when you press PDF – never copied into invoice records. If you replace one, the previous image is kept: documents dated before today keep the old image, documents dated from today use the new one.</small></p><button onclick="A.saveCo()">Save company</button>`}
 function formH(){const F=S.F,P=k=>`data-p="F:${k}"`,b=F.buyer,co=S.co.find(x=>x.id==F.companyId)||{},ep=epos(F),ss=ssOf(co),nt=F.type!='inv',dis=nt?'disabled':'',lock=(F.sup=='G'&&F.dir=='T'&&F.b2b&&!F.exp)||F.exp||nt,lut=isLut(F),z0=zero(F),sy=F.exp?F.cur:'₹',sh=F.ship,inv=S.ds.filter(d=>d.type=='inv'&&d.status=='active'&&d.companyId==F.companyId),f=(k,l)=>`<label>${l}<input ${dis} ${P('buyer.'+k)} value="${e(b[k])}"></label>`,fs=(k,l)=>`<label>${l}<input ${dis} ${P('ship.'+k)} value="${e(sh[k])}"></label>`;
  const num=(i,k)=>`<td><input type=number step=any inputmode=decimal ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`,txt=(i,k)=>`<td><input ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`,cur=(i,k)=>`<td class=nw>${sy} <input type=number step=any inputmode=decimal ${P(`items.${i}.${k}`)} value="${e(F.items[i][k])}"></td>`,gin=i=>z0?`<td><input type=number value=0 disabled></td>`:num(i,'g');
  const uq=i=>`<td><select ${P(`items.${i}.u`)}><option value="">Select</option>${UQC.map(u=>`<option value="${u.slice(0,3)}" ${F.items[i].u==u.slice(0,3)?'selected':''}>${u.replace('-',' – ')}</option>`).join('')}</select></td>`;
